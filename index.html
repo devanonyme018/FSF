@@ -1,1 +1,320 @@
-# FSF
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#101712">
+    <meta name="description" content="Découvrez Forces Spéciales Françaises, serveur militaire RP IFR : immersion, esprit d’équipe et progression. Rejoignez notre communauté sur Discord.">
+    <title>Forces Spéciales Françaises — IFR | Communauté RP</title>
+    <style>
+        :root {
+            color-scheme: dark;
+            --bg: #101712;
+            --surface: #17211a;
+            --surface-light: #202b23;
+            --text: #f2f1e8;
+            --muted: #a7afa2;
+            --olive: #b6c58c;
+            --olive-dark: #758653;
+            --line: rgba(224, 232, 209, .13);
+            --serif: Georgia, "Times New Roman", serif;
+            font-family: "Segoe UI", Arial, sans-serif;
+            scroll-behavior: smooth;
+        }
+
+        *, *::before, *::after { box-sizing: border-box; }
+        body { margin: 0; background: var(--bg); color: var(--text); }
+        a { color: inherit; text-decoration: none; }
+        a:focus-visible, button:focus-visible { outline: 2px solid var(--olive); outline-offset: 4px; }
+        .shell { width: min(1160px, calc(100% - 48px)); margin-inline: auto; }
+        .topline { height: 4px; background: linear-gradient(90deg, #172b21 0 33.3%, #f5f2e9 33.3% 66.6%, #8f3435 66.6%); }
+        .site-header { position: sticky; z-index: 10; top: 0; border-bottom: 1px solid var(--line); background: rgba(16, 23, 18, .92); backdrop-filter: blur(14px); }
+        .nav-wrap { min-height: 78px; display: flex; align-items: center; justify-content: space-between; gap: 30px; }
+        .brand { display: inline-flex; align-items: center; gap: 12px; }
+        .brand-mark { width: 42px; height: 42px; display: grid; place-items: center; border: 1px solid rgba(182, 197, 140, .55); color: var(--olive); clip-path: polygon(50% 0, 94% 19%, 88% 73%, 50% 100%, 12% 73%, 6% 19%); background: rgba(182, 197, 140, .08); }
+        .brand-mark svg { width: 22px; height: 22px; }
+        .brand-name { display: block; font-size: .82rem; font-weight: 800; letter-spacing: .13em; }
+        .brand-sub { display: block; margin-top: 3px; color: var(--muted); font-size: .62rem; letter-spacing: .2em; }
+        .nav-links { display: flex; align-items: center; gap: 30px; color: #d0d5c9; font-size: .83rem; }
+        .nav-links a:not(.button):hover { color: var(--olive); }
+        .button { min-height: 46px; display: inline-flex; align-items: center; justify-content: center; gap: 10px; padding: 0 19px; border: 1px solid var(--olive); background: var(--olive); color: #182017; font-size: .77rem; font-weight: 800; letter-spacing: .07em; text-transform: uppercase; transition: background .2s, color .2s, transform .2s; }
+        .button:hover { transform: translateY(-2px); background: #d0daa9; border-color: #d0daa9; }
+        .button-outline { border-color: rgba(233, 239, 222, .36); background: transparent; color: var(--text); }
+        .button-outline:hover { background: rgba(233, 239, 222, .1); border-color: var(--text); color: var(--text); }
+        .menu-toggle { display: none; width: 44px; height: 44px; border: 1px solid var(--line); background: transparent; color: var(--text); font-size: 1.2rem; }
+
+        .hero { position: relative; min-height: 650px; display: flex; align-items: center; overflow: hidden; border-bottom: 1px solid var(--line); background: radial-gradient(ellipse at 75% 48%, rgba(114, 132, 82, .2), transparent 35%), linear-gradient(110deg, #101712 0%, #131d17 55%, #17221a 100%); }
+        .hero::before { position: absolute; inset: 0; content: ""; opacity: .14; background-image: linear-gradient(rgba(220, 230, 211, .13) 1px, transparent 1px), linear-gradient(90deg, rgba(220, 230, 211, .13) 1px, transparent 1px); background-size: 58px 58px; mask-image: linear-gradient(90deg, transparent, black); }
+        .hero-content { position: relative; z-index: 1; width: min(680px, 100%); padding-block: 100px; }
+        .eyebrow { display: flex; align-items: center; gap: 12px; color: var(--olive); font-size: .69rem; font-weight: 800; letter-spacing: .2em; text-transform: uppercase; }
+        .eyebrow::before { width: 34px; height: 1px; content: ""; background: var(--olive); }
+        h1, h2, h3, p { margin-top: 0; }
+        h1 { margin: 24px 0 22px; font-family: var(--serif); font-size: clamp(3rem, 7vw, 5.7rem); font-weight: 500; letter-spacing: -.045em; line-height: .98; }
+        h1 span { display: block; color: var(--olive); font-size: .64em; letter-spacing: .025em; }
+        .hero-copy { max-width: 550px; margin-bottom: 32px; color: #c0c7bb; font-size: 1.04rem; line-height: 1.8; }
+        .hero-actions { display: flex; flex-wrap: wrap; gap: 12px; }
+        .hero-note { margin-top: 27px; color: #929d90; font-size: .73rem; letter-spacing: .04em; }
+        .hero-insignia { position: absolute; right: 7%; top: 50%; width: min(33vw, 390px); aspect-ratio: 1; display: grid; place-items: center; transform: translateY(-50%); }
+        .insignia-ring, .insignia-inner { position: absolute; border: 1px solid rgba(182, 197, 140, .24); border-radius: 50%; }
+        .insignia-ring { inset: 0; }
+        .insignia-ring::before, .insignia-ring::after { position: absolute; content: ""; border: 1px dashed rgba(182, 197, 140, .25); border-radius: 50%; inset: 9%; }
+        .insignia-ring::after { inset: 20%; border-style: solid; opacity: .55; }
+        .insignia-inner { inset: 29%; display: grid; place-items: center; color: var(--olive); background: rgba(182, 197, 140, .035); clip-path: polygon(50% 0, 92% 18%, 86% 72%, 50% 100%, 14% 72%, 8% 18%); border-radius: 0; }
+        .insignia-inner svg { width: 47%; height: 47%; }
+        .ring-label { position: absolute; color: rgba(207, 218, 183, .6); font-size: .58rem; letter-spacing: .25em; }
+        .ring-label.top { top: 9%; }
+        .ring-label.bottom { bottom: 9%; }
+
+        .ticker { border-bottom: 1px solid var(--line); background: #141d17; }
+        .ticker-inner { min-height: 76px; display: flex; align-items: center; justify-content: space-between; gap: 26px; }
+        .ticker-item { display: flex; align-items: center; gap: 13px; color: #c4cbbd; font-size: .78rem; }
+        .ticker-item strong { display: block; color: var(--text); font-size: .72rem; letter-spacing: .1em; text-transform: uppercase; }
+        .ticker-item small { display: block; margin-top: 4px; color: var(--muted); }
+        .ticker-icon { color: var(--olive); font-size: 1rem; }
+        .section { padding-block: 105px; }
+        .section-heading { max-width: 680px; margin-bottom: 48px; }
+        .section-heading h2 { margin: 17px 0 14px; font-family: var(--serif); font-size: clamp(2.2rem, 4vw, 3.5rem); font-weight: 500; letter-spacing: -.025em; line-height: 1.1; }
+        .section-heading p { max-width: 570px; margin-bottom: 0; color: var(--muted); line-height: 1.8; }
+        .about-grid { display: grid; grid-template-columns: 1.1fr .9fr; gap: 76px; align-items: center; }
+        .about-copy { color: #b6beb1; line-height: 1.9; }
+        .about-copy p:last-child { margin-bottom: 0; }
+        .values { display: grid; grid-template-columns: 1fr 1fr; border-top: 1px solid var(--line); border-left: 1px solid var(--line); }
+        .value { min-height: 134px; padding: 23px; border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+        .value-number { color: var(--olive); font-family: var(--serif); font-size: 1.3rem; }
+        .value h3 { margin: 14px 0 7px; font-size: .82rem; letter-spacing: .08em; text-transform: uppercase; }
+        .value p { margin: 0; color: var(--muted); font-size: .79rem; line-height: 1.6; }
+        .path-section { background: #141d17; border-block: 1px solid var(--line); }
+        .path-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+        .path-card { position: relative; min-height: 256px; padding: 29px; border: 1px solid var(--line); background: linear-gradient(145deg, rgba(255,255,255,.025), transparent 75%); }
+        .path-card:hover { border-color: rgba(182, 197, 140, .5); }
+        .path-num { color: var(--olive); font-family: var(--serif); font-size: 1.2rem; }
+        .path-card h3 { margin: 36px 0 12px; font-family: var(--serif); font-size: 1.55rem; font-weight: 500; }
+        .path-card p { color: var(--muted); font-size: .88rem; line-height: 1.75; }
+        .path-arrow { position: absolute; right: 25px; bottom: 24px; color: var(--olive); font-size: 1.15rem; }
+        .member-panel { position: relative; display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 30px; padding: 54px; overflow: hidden; border: 1px solid rgba(182, 197, 140, .34); background: radial-gradient(ellipse at 95% 0%, rgba(182, 197, 140, .15), transparent 42%), var(--surface); }
+        .member-panel h2 { margin: 15px 0 12px; font-family: var(--serif); font-size: clamp(2rem, 4vw, 3.1rem); font-weight: 500; }
+        .member-panel p { max-width: 600px; margin-bottom: 0; color: var(--muted); line-height: 1.8; }
+        .faq-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; }
+        details { padding: 22px 23px; border: 1px solid var(--line); background: rgba(255,255,255,.02); }
+        summary { display: flex; align-items: center; justify-content: space-between; gap: 15px; cursor: pointer; font-size: .9rem; font-weight: 700; list-style: none; }
+        summary::-webkit-details-marker { display: none; }
+        summary::after { content: "+"; color: var(--olive); font-size: 1.25rem; font-weight: 400; }
+        details[open] summary::after { content: "−"; }
+        details p { margin: 15px 0 0; color: var(--muted); font-size: .85rem; line-height: 1.75; }
+        .site-footer { padding-block: 32px; border-top: 1px solid var(--line); background: #0c120e; }
+        .footer-inner { display: flex; justify-content: space-between; align-items: center; gap: 24px; }
+        .footer-copy { max-width: 690px; color: #8f998b; font-size: .72rem; line-height: 1.7; }
+        .footer-socials { display: flex; flex-wrap: wrap; gap: 18px; }
+        .footer-copy strong { color: #c2cbb7; }
+        .footer-link { color: var(--olive); font-size: .75rem; white-space: nowrap; }
+
+        @media (max-width: 800px) {
+            .nav-wrap { min-height: 70px; }
+            .menu-toggle { display: inline-grid; place-items: center; }
+            .nav-links { position: absolute; top: 100%; left: 0; right: 0; display: none; align-items: stretch; gap: 0; padding: 10px 24px 22px; border-bottom: 1px solid var(--line); background: #101712; }
+            .nav-links.open { display: flex; flex-direction: column; }
+            .nav-links > a:not(.button) { padding: 13px 0; border-bottom: 1px solid var(--line); }
+            .nav-links .button { margin-top: 14px; }
+            .hero { min-height: 600px; }
+            .hero-insignia { right: -13%; width: 49vw; opacity: .4; }
+            .hero-content { padding-block: 85px; }
+            .ticker-inner { flex-wrap: wrap; justify-content: flex-start; padding-block: 20px; }
+            .ticker-item { flex: 1 1 40%; }
+            .about-grid { grid-template-columns: 1fr; gap: 36px; }
+            .path-grid { grid-template-columns: 1fr; }
+            .path-card { min-height: 220px; }
+            .member-panel { grid-template-columns: 1fr; padding: 38px; }
+            .member-panel .button { justify-self: start; }
+        }
+        @media (max-width: 540px) {
+            .shell { width: min(100% - 36px, 1160px); }
+            .brand-name { font-size: .72rem; }
+            .brand-sub { font-size: .55rem; }
+            .hero { min-height: 590px; }
+            .hero-content { padding-block: 74px; }
+            h1 { font-size: clamp(2.7rem, 13vw, 4rem); }
+            .hero-copy { font-size: .94rem; }
+            .hero-actions { align-items: stretch; flex-direction: column; max-width: 290px; }
+            .hero-insignia { top: 60%; right: -30%; width: 73vw; }
+            .ticker-item { flex-basis: 100%; }
+            .section { padding-block: 76px; }
+            .values, .faq-grid { grid-template-columns: 1fr; }
+            .value { min-height: 120px; }
+            .member-panel { padding: 29px 23px; }
+            .footer-inner { align-items: flex-start; flex-direction: column; }
+        }
+        @media (prefers-reduced-motion: reduce) {
+            *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; }
+        }
+    </style>
+</head>
+<body>
+    <div class="topline" aria-hidden="true"></div>
+    <header class="site-header">
+        <div class="shell nav-wrap">
+            <a class="brand" href="#accueil" aria-label="Forces Spéciales Françaises IFR, accueil">
+                <span class="brand-mark" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" fill="none"><path d="M12 2.8 19 6v5.1c0 4.7-2.9 8.1-7 10.1-4.1-2-7-5.4-7-10.1V6l7-3.2Z" stroke="currentColor" stroke-width="1.4"/><path d="m8.6 12 2.2 2.2 4.7-5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                </span>
+                <span><span class="brand-name">FORCES SPÉCIALES</span><span class="brand-sub">FRANÇAISES · IFR</span></span>
+            </a>
+            <button class="menu-toggle" type="button" aria-label="Ouvrir le menu" aria-expanded="false" aria-controls="primary-nav">☰</button>
+            <nav class="nav-links" id="primary-nav" aria-label="Navigation principale">
+                <a href="#communaute">La communauté</a>
+                <a href="#immersion">Le serveur RP</a>
+                <a href="#parcours">Nous rejoindre</a>
+                <a href="#questions">Questions</a>
+                <a class="button" href="https://discord.gg/2RFHrXWj6D" target="_blank" rel="noopener noreferrer">Rejoindre Discord <span aria-hidden="true">↗</span></a>
+            </nav>
+        </div>
+    </header>
+
+    <main>
+        <section class="hero" id="accueil">
+            <div class="shell">
+                <div class="hero-content">
+                    <div class="eyebrow">Serveur militaire RP · IFR</div>
+                    <h1>FORCES<br>SPÉCIALES <span>FRANÇAISES</span></h1>
+                    <p class="hero-copy">Entrez dans un univers de roleplay militaire où l’immersion, la discipline et l’esprit d’équipe donnent vie à chaque mission. Progressez au sein d’une communauté passionnée et construisez l’expérience ensemble.</p>
+                    <div class="hero-actions">
+                        <a class="button" href="https://discord.gg/2RFHrXWj6D" target="_blank" rel="noopener noreferrer">Rejoindre le Discord <span aria-hidden="true">↗</span></a>
+                        <a class="button button-outline" href="tableau-de-bord.html">Découvrir le tableau de bord</a>
+                    </div>
+                    <p class="hero-note">Un univers fictif, une aventure collective — ouvert aux joueurs motivés.</p>
+                </div>
+                <div class="hero-insignia" aria-hidden="true">
+                    <div class="insignia-ring"></div>
+                    <span class="ring-label top">HONNEUR · ENGAGEMENT · ESPRIT D’ÉQUIPE</span>
+                    <span class="ring-label bottom">IFR · COMMUNAUTÉ ROLEPLAY</span>
+                    <div class="insignia-inner">
+                        <svg viewBox="0 0 100 100" fill="none"><path d="M50 8 82 22v23c0 22-13 37-32 47C31 82 18 67 18 45V22L50 8Z" stroke="currentColor" stroke-width="2.4"/><path d="m34 50 11 11 23-25" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><path d="M50 17v12M26 27l9 5m39-5-9 5" stroke="currentColor" stroke-width="1.5" opacity=".7"/></svg>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <aside class="ticker" aria-label="Nos engagements">
+            <div class="shell ticker-inner">
+                <div class="ticker-item"><span class="ticker-icon" aria-hidden="true">◈</span><span>                <strong>Immersion totale</strong><small>De l’entraînement aux opérations de terrain</small></span></div>
+                <div class="ticker-item"><span class="ticker-icon" aria-hidden="true">◎</span><span>                <strong>Missions tactiques</strong><small>Coordination, planification et cohésion</small></span></div>
+                <div class="ticker-item"><span class="ticker-icon" aria-hidden="true">⌖</span><span>                <strong>Hiérarchie & progression</strong><small>Une évolution structurée en roleplay</small></span></div>
+            </div>
+        </aside>
+
+        <section class="section" id="communaute">
+            <div class="shell">
+                <div class="about-grid">
+                    <div class="section-heading">
+                        <div class="eyebrow">Notre communauté</div>
+                        <h2>Un collectif. Une même passion.</h2>
+                        <p>Forces Spéciales Françaises est un serveur militaire RP IFR où le réalisme, la discipline et la stratégie nourrissent une aventure collective.</p>
+                    </div>
+                    <div class="about-copy">
+                        <p>Chaque joueur incarne un membre d’une unité d’élite, prend part à des scénarios immersifs et évolue dans un cadre de jeu organisé. Les missions valorisent la préparation, la communication et les décisions collectives.</p>
+                        <p>Le sérieux et la cohérence du roleplay vont de pair avec la camaraderie. Que tu sois nouveau ou expérimenté, l’essentiel est d’avoir envie de jouer en équipe et de respecter le cadre commun.</p>
+                    </div>
+                </div>
+                <div class="values" aria-label="Les valeurs de la communauté">
+                    <article class="value"><span class="value-number">01</span><h3>Discipline</h3><p>Respecter le cadre et la hiérarchie du roleplay.</p></article>
+                    <article class="value"><span class="value-number">02</span><h3>Engagement</h3><p>S’impliquer dans une aventure collective.</p></article>
+                    <article class="value"><span class="value-number">03</span><h3>Cohésion</h3><p>Communiquer et avancer ensemble.</p></article>
+                    <article class="value"><span class="value-number">04</span><h3>Immersion</h3><p>Privilégier un roleplay sérieux et cohérent.</p></article>
+                </div>
+            </div>
+        </section>
+
+        <section class="section path-section" id="immersion">
+            <div class="shell">
+                <div class="section-heading">
+                    <div class="eyebrow">L’expérience FSF</div>
+                    <h2>Un serveur construit autour du roleplay.</h2>
+                    <p>De la préparation à l’action, chaque session contribue à une histoire partagée. Les activités et scénarios sont fictifs et conçus pour le jeu.</p>
+                </div>
+                <div class="path-grid">
+                    <article class="path-card"><span class="path-num">01 · IMMERSION</span><h3>Vivre son rôle</h3><p>Découvre un parcours de jeu allant de l’entraînement aux scénarios d’opérations, où les choix de chacun font évoluer l’histoire.</p></article>
+                    <article class="path-card"><span class="path-num">02 · COORDINATION</span><h3>Jouer en équipe</h3><p>Participe à des missions scénarisées qui mettent l’accent sur la communication, la préparation et la coordination entre joueurs.</p></article>
+                    <article class="path-card"><span class="path-num">03 · PROGRESSION</span><h3>Évoluer dans le RP</h3><p>Construis ton personnage dans une hiérarchie de jeu structurée, avec des rôles et responsabilités définis par la communauté.</p></article>
+                    <article class="path-card"><span class="path-num">04 · UNIVERS</span><h3>Un cadre cohérent</h3><p>Retrouve un univers de roleplay avec équipements, véhicules et ressources adaptés aux scénarios fictifs du serveur.</p></article>
+                    <article class="path-card"><span class="path-num">05 · COMMUNAUTÉ</span><h3>Une équipe motivée</h3><p>Partage l’expérience avec des joueurs qui apprécient le sérieux, la cohérence du jeu et la camaraderie.</p></article>
+                    <article class="path-card"><span class="path-num">06 · À DÉCOUVRIR</span><h3>Ta prochaine aventure</h3><p>Rejoins la communauté pour découvrir les informations du serveur, poser tes questions et prendre part au roleplay.</p><span class="path-arrow" aria-hidden="true">↗</span></article>
+                </div>
+            </div>
+        </section>
+
+        <section class="section path-section" id="parcours">
+            <div class="shell">
+                <div class="section-heading">
+                    <div class="eyebrow">Premiers pas</div>
+                    <h2>Ta place dans l’équipe commence ici.</h2>
+                    <p>Rejoins d’abord le Discord : tu y trouveras les informations de la communauté et les étapes pour participer.</p>
+                </div>
+                <div class="path-grid">
+                    <article class="path-card"><span class="path-num">ÉTAPE 01</span><h3>Rejoins le Discord</h3><p>Retrouve la communauté et les informations pour découvrir le serveur.</p><a class="path-arrow" href="https://discord.gg/2RFHrXWj6D" target="_blank" rel="noopener noreferrer" aria-label="Rejoindre le Discord FSF">↗</a></article>
+                    <article class="path-card"><span class="path-num">ÉTAPE 02</span><h3>Crée ton compte FSF</h3><p>Inscris-toi avec ton adresse e-mail, vérifie-la puis envoie ta demande d’accès pour validation.</p><a class="path-arrow" href="tableau-de-bord.html" aria-label="S’inscrire ou se connecter au tableau de bord">↗</a></article>
+                    <article class="path-card"><span class="path-num">ÉTAPE 03</span><h3>Prépare ton arrivée</h3><p>Prends connaissance des règles, échange avec l’équipe et prépare ton intégration en roleplay.</p><a class="path-arrow" href="https://discord.gg/2RFHrXWj6D" target="_blank" rel="noopener noreferrer" aria-label="Découvrir le Discord FSF">↗</a></article>
+                </div>
+            </div>
+        </section>
+
+        <section class="section" id="membres">
+            <div class="shell">
+                <div class="member-panel">
+                    <div>
+                        <div class="eyebrow">Tableau de bord FSF</div>
+                        <h2>Déjà sur le Discord ?</h2>
+                        <p>Connecte-toi ou crée un compte FSF. Après vérification de ton adresse e-mail, la modération ou la fondation examinera ta demande d’accès.</p>
+                    </div>
+                    <a class="button" href="tableau-de-bord.html">Voir l’accès membre <span aria-hidden="true">→</span></a>
+                </div>
+            </div>
+        </section>
+
+        <section class="section" id="questions">
+            <div class="shell">
+                <div class="section-heading">
+                    <div class="eyebrow">À savoir</div>
+                    <h2>Questions fréquentes</h2>
+                </div>
+                <div class="faq-grid">
+                    <details><summary>Est-ce une organisation officielle de l’armée française ?</summary><p>Non. Il s’agit d’une communauté indépendante de jeu de rôle. Ce site et ses activités ne représentent ni ne sont affiliés aux institutions officielles françaises.</p></details>
+                    <details><summary>Comment rejoindre la communauté ?</summary><p>Rejoins le Discord FSF pour découvrir le serveur, échanger avec la communauté et connaître les étapes d’intégration.</p></details>
+                    <details><summary>Comment obtenir l’accès au tableau de bord ?</summary><p>Crée un compte, vérifie ton adresse e-mail et envoie ta demande. La modération ou la fondation la validera ou la refusera avant l’ouverture de l’espace membre.</p></details>
+                    <details><summary>Faut-il déjà connaître le roleplay ?</summary><p>Pas nécessairement. La motivation, le respect du cadre de jeu et l’envie d’apprendre comptent avant tout.</p></details>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <footer class="site-footer">
+        <div class="shell footer-inner">
+            <p class="footer-copy"><strong>Forces Spéciales Françaises — IFR</strong><br>Communauté indépendante de jeu de rôle. Contenu fictif, sans affiliation avec les forces armées ou les institutions officielles françaises.<br><span id="copyright-year"></span> · Tous droits réservés à la communauté.</p>
+            <div class="footer-socials">
+                <a class="footer-link" href="https://discord.gg/2RFHrXWj6D" target="_blank" rel="noopener noreferrer">Discord ↗</a>
+                <a class="footer-link" href="https://www.tiktok.com/@forces.spciales.f7?_r=1&amp;_t=ZN-989z44eFOdy" target="_blank" rel="noopener noreferrer">TikTok ↗</a>
+                <a class="footer-link" href="tableau-de-bord.html">Tableau de bord ↗</a>
+            </div>
+        </div>
+    </footer>
+    <script>
+        const menuToggle = document.querySelector('.menu-toggle');
+        const primaryNav = document.querySelector('#primary-nav');
+
+        menuToggle.addEventListener('click', () => {
+            const isOpen = menuToggle.getAttribute('aria-expanded') === 'true';
+            menuToggle.setAttribute('aria-expanded', String(!isOpen));
+            menuToggle.setAttribute('aria-label', isOpen ? 'Ouvrir le menu' : 'Fermer le menu');
+            primaryNav.classList.toggle('open', !isOpen);
+        });
+
+        primaryNav.addEventListener('click', (event) => {
+            if (event.target.closest('a')) {
+                primaryNav.classList.remove('open');
+                menuToggle.setAttribute('aria-expanded', 'false');
+                menuToggle.setAttribute('aria-label', 'Ouvrir le menu');
+            }
+        });
+
+        document.querySelector('#copyright-year').textContent = `© ${new Date().getFullYear()}`;
+    </script>
+</body>
+</html>
