@@ -1522,12 +1522,12 @@
                             <input type="text" id="fmtNom" placeholder="Nom complet (ex: LCL Alex)" required class="w-full bg-input rounded px-2.5 py-1.5 text-xs">
                             <select id="fmtRole" required class="w-full bg-input rounded px-2.5 py-1.5 text-xs">
                                 <option value="" disabled selected>-- Rôle Instructeur --</option>
-                                <option value="Responsable des formations">Responsable des formations</option>
-                                <option value="Responsable adjoint des formations">Responsable adjoint des formations</option>
-                                <option value="Chef des Instructeurs">Chef des Instructeurs</option>
-                                <option value="Formateur Principal">Formateur Principal</option>
-                                <option value="Instructeur">Instructeur</option>
-                                <option value="Aspirant instructeur">Aspirant instructeur</option>
+                                <option value="Directeur de l’ENA">Directeur de l’ENA</option>
+                                <option value="Directeur Adjoint de l’ENA">Directeur Adjoint de l’ENA</option>
+                                <option value="Chef des Instructeurs de l’ENA">Chef des Instructeurs de l’ENA</option>
+                                <option value="Formateur Principal de l’ENA">Formateur Principal de l’ENA</option>
+                                <option value="Instructeur de l’ENA">Instructeur de l’ENA</option>
+                                <option value="Aspirant Instructeur de l’ENA">Aspirant Instructeur de l’ENA</option>
                             </select>
                             <button type="submit" class="w-full bg-blue-600 hover:bg-blue-500 text-white text-xs py-1.5 rounded font-medium">+ Ajouter Instructeur</button>
                         </form>
@@ -2485,6 +2485,7 @@
                             <select id="logisticsRequestItem" required class="w-full bg-input border rounded-lg px-3 py-2 text-xs"><option value="">Choisir une référence en stock…</option><option value="__custom__">Autre fourniture générale…</option></select>
                             <select id="logisticsRequestUnit" required class="w-full bg-input border rounded-lg px-3 py-2 text-xs">
                                 <option value="">Unité demandeuse…</option>
+                                <option>Échelon logistique</option>
                                 <option>Commando Jaubert</option><option>Commando Montfort</option><option>Commando Ponchardier</option>
                                 <option>13e RDP</option><option>4e RHFS</option><option>CPA 10</option><option>État-major</option><option>ENA</option>
                             </select>
@@ -2771,8 +2772,8 @@
         ];
         const SPECIALTY_ASSIGNMENTS = [
             { id: 'medical', label: 'Médical', roles: ['Responsable médical', 'Médecin', 'Infirmier', 'Auxsan'] },
-            { id: 'logistique', label: 'Logistique', roles: ['Responsable logistique', 'Gestionnaire logistique', 'Opérateur logistique'] },
-            { id: 'ena', label: 'ENA', roles: ['Responsable ENA', 'Formateur ENA', 'Examinateur ENA'] },
+            { id: 'logistique', label: 'Logistique', roles: ['Responsable logistique', 'Second logistique', 'Chef logistique', 'Logisticien'] },
+            { id: 'ena', label: 'ENA', roles: ['Directeur de l’ENA', 'Directeur Adjoint de l’ENA', 'Chef des Instructeurs de l’ENA', 'Formateur Principal de l’ENA', 'Instructeur de l’ENA', 'Aspirant Instructeur de l’ENA'] },
             { id: 'ema', label: 'EMA', roles: ['Responsable EMA', 'Officier EMA', 'Gestionnaire EMA'] },
             { id: 'cos', label: 'COS', roles: ['Responsable COS', 'Chef d’opération', 'Opérateur COS'] }
         ];
@@ -2805,10 +2806,17 @@
             { id: 'logistique_rapports', label: 'Rapports', icon: 'fa-chart-column' },
             { id: 'logistique_equipe', label: 'Équipe logistique', icon: 'fa-people-group' }
         ];
+        const LOGISTICS_TEAM_SCOPES = [
+            { id: 'echelon', label: 'Échelon logistique' },
+            { id: 'terre', label: 'Cellule logistique — Armée de Terre' },
+            { id: 'air', label: 'Cellule logistique — Armée de l’Air et de l’Espace' },
+            { id: 'marine', label: 'Cellule logistique — Marine nationale' }
+        ];
+        const LOGISTICS_TEAM_POSITIONS = ['Responsable logistique', 'Second logistique', 'Chef logistique', 'Logisticien', 'Membre de cellule'];
         const ORGANIZATION_ANNOUNCEMENT_WORKSPACES = [
             { id: 'annonces_cos', organization: 'cos', label: 'COS', icon: 'fa-crosshairs', accessTabs: ['operations', 'cartography', 'intelligence'], publisherRoles: ['Responsable COS', 'Chef d’opération'] },
             { id: 'annonces_ema', organization: 'ema', label: 'EMA', icon: 'fa-chess', accessTabs: ['planning', 'ema_staffing'], publisherRoles: ['Responsable EMA', 'Officier EMA'] },
-            { id: 'annonces_ena', organization: 'ena', label: 'ENA', icon: 'fa-graduation-cap', accessTabs: ['ena_fiches', 'creerdossier', 'fsf', 'programmes'], publisherRoles: ['Responsable ENA', 'Formateur ENA'] },
+            { id: 'annonces_ena', organization: 'ena', label: 'ENA', icon: 'fa-graduation-cap', accessTabs: ['ena_fiches', 'creerdossier', 'fsf', 'programmes'], publisherRoles: ['Directeur de l’ENA', 'Directeur Adjoint de l’ENA', 'Chef des Instructeurs de l’ENA', 'Formateur Principal de l’ENA', 'Responsable ENA', 'Formateur ENA'] },
             { id: 'annonces_fondation', organization: 'fondation', label: 'Fondation', icon: 'fa-landmark', accessTabs: ['admin', 'logs', 'changelog'], publisherRoles: [] }
         ];
         const WORKSPACE_CATEGORIES = [
@@ -2826,6 +2834,13 @@
         ];
         const ADMIN_ROLES = ['Fondateur', 'Co-Fondateur', 'Administrateur'];
         const ACCESS_REVIEW_ROLES = [...ADMIN_ROLES, 'Modérateur'];
+        const ENA_FORMATION_CODES_BY_ROLE = {
+            'Chef des Instructeurs de l’ENA': ['FAE', 'CDU', 'DEM'],
+            'Formateur Principal de l’ENA': ['FG1 / BS1', 'FG2 / BSTAT', 'BM2', 'FG3'],
+            'Instructeur de l’ENA': ['CAT1', 'CME', 'CC1'],
+            'Aspirant Instructeur de l’ENA': ['FGI']
+        };
+        const ENA_ALL_ACCESS_ROLES = ['Directeur de l’ENA', 'Directeur Adjoint de l’ENA', 'Responsable ENA', 'Formateur ENA', 'Examinateur ENA'];
         const DEFAULT_TABS_BY_ROLE = {
             'Fondateur': ACCESS_TABS.map(tab => tab.id),
             'Co-Fondateur': ACCESS_TABS.map(tab => tab.id),
@@ -2834,7 +2849,7 @@
             'Personnel ENA': ['dashboard', 'creerdossier', 'docs', 'fsf', 'ena_fiches', 'unites', 'tirs', 'fiches', 'planning', 'decorations', 'programmes', 'notes', 'chat', 'rapports', 'actualites', 'recrutement'],
             'Personnel FSF': ['dashboard', 'docs', 'fsf', 'unites', 'fiches', 'planning', 'decorations', 'programmes', 'chat', 'logistique', 'rapports', 'cartography', 'actualites', 'recrutement'],
             'Personnel Opérateur': ['dashboard', 'fiches', 'chat', 'rapports', 'operations', 'cartography', 'actualites', 'recrutement'],
-            'Personnel Logistique': ['dashboard', 'logistique', 'logistique_manager', 'rapports', 'chat', 'actualites']
+            'Personnel Logistique': ['dashboard', 'logistique', 'rapports', 'chat', 'actualites']
         };
         const NEW_ROLE_DEFAULT_TABS = ['ena_fiches', 'actualites', 'recrutement', 'medical', 'logistique_manager', 'ema_staffing', 'rapports'];
 
@@ -2853,7 +2868,7 @@
             effectifs: [], effectifsBase: [], cartesIdentite: {}, medicalRecords: {}, formateurs: [], sessions: [], decorations: [], tirs: [], inaptitudes: [], visitesMedicales: [],
             medicalBilans: [], emaAssignments: [],
             chatMessages: [], chatAnnouncements: [], chatGroups: [], chatGroupMessages: [], activeChatGroupId: null,
-            stocks: [], vehicles: [], logisticsRequests: [],
+            stocks: [], vehicles: [], logisticsRequests: [], logisticsTeamAssignments: [],
             disciplinaryReports: [], materialReports: [],
             organizationAnnouncements: {},
             operations: [], cartography: [], cartographyMap: null, cartographyAnnotations: [], intelligence: [],
@@ -3006,6 +3021,34 @@
             return state.access?.specialtyAssignments?.[categoryId] || '';
         }
 
+        function canManageEnaFormation(formation) {
+            const hasEnaWorkspaceAccess = ['fsf', 'ena_fiches'].some(tabId => hasTabAccess(tabId));
+            if (!state.access?.approved || !hasEnaWorkspaceAccess) return false;
+
+            const role = getSpecialtyRole('ena');
+            if (isAccessAdmin() || ENA_ALL_ACCESS_ROLES.includes(role)) return true;
+            if (!role) return state.access.role === 'Personnel ENA';
+
+            const match = /^\s*\[([^\]]+)\]/.exec(String(formation || ''));
+            if (!match) return false;
+            const allowedCodes = ENA_FORMATION_CODES_BY_ROLE[role];
+            return allowedCodes ? allowedCodes.includes(match[1].replace(/\s+/g, ' ').trim()) : true;
+        }
+
+        function updateEnaFormationOptions() {
+            ['pForm', 'sessForm'].forEach(id => {
+                const select = document.getElementById(id);
+                if (!select) return;
+                Array.from(select.options).forEach(option => {
+                    if (!option.value) return;
+                    const allowed = canManageEnaFormation(option.value);
+                    option.hidden = !allowed;
+                    option.disabled = !allowed;
+                });
+                if (select.selectedOptions[0]?.disabled) select.value = '';
+            });
+        }
+
         function canPerformMedicalPermission(permission) {
             if (isAccessAdmin()) return true;
             if (!hasTabAccess('medical')) return false;
@@ -3103,18 +3146,56 @@
             return hasTabAccess('ena_fiches');
         }
 
+        function getLogisticsRole() {
+            const assignedRole = getSpecialtyRole('logistique');
+            if (assignedRole === 'Gestionnaire logistique') return 'Second logistique';
+            if (assignedRole === 'Opérateur logistique') return 'Logisticien';
+            if (assignedRole) return assignedRole;
+            if (state.access?.role === 'Personnel Logistique' && hasTabAccess('logistique_manager')) return 'Logisticien';
+            return assignedRole;
+        }
+
         function hasLogisticsManagement() {
+            const role = getLogisticsRole();
             return Boolean(state.access && state.access.approved === true
                 && (isAccessAdmin()
-                    || (hasTabAccess('logistique') && ['Responsable logistique', 'Gestionnaire logistique', 'Opérateur logistique'].includes(getSpecialtyRole('logistique')))
-                    || (state.access.role === 'Personnel Logistique' && hasTabAccess('logistique') && hasTabAccess('logistique_manager'))));
+                    || (hasTabAccess('logistique') && ['Responsable logistique', 'Second logistique', 'Chef logistique', 'Logisticien'].includes(role))));
         }
 
         function hasLogisticsInventoryManagement() {
+            const role = getLogisticsRole();
             return Boolean(state.access && state.access.approved === true
                 && (isAccessAdmin()
-                    || (hasTabAccess('logistique') && ['Responsable logistique', 'Gestionnaire logistique'].includes(getSpecialtyRole('logistique')))
-                    || (state.access.role === 'Personnel Logistique' && hasTabAccess('logistique') && hasTabAccess('logistique_manager'))));
+                    || (hasTabAccess('logistique') && role === 'Responsable logistique')));
+        }
+
+        function canManageLogisticsTeam(scope) {
+            if (isAccessAdmin()) return true;
+            if (!hasTabAccess('logistique')) return false;
+            const role = getLogisticsRole();
+            return role === 'Responsable logistique'
+                || role === 'Second logistique'
+                || (role === 'Chef logistique' && scope === 'echelon');
+        }
+
+        function canHandleLogisticsRequest(request) {
+            if (isAccessAdmin()) return true;
+            if (!hasLogisticsManagement()) return false;
+            const role = getLogisticsRole();
+            if (role === 'Responsable logistique' || role === 'Second logistique') return true;
+            return ['Chef logistique', 'Logisticien'].includes(role)
+                && (request.logisticsScope || logisticsScopeForUnit(request.unit)) === 'echelon';
+        }
+
+        function logisticsScopeForUnit(unit) {
+            if (['Commando Jaubert', 'Commando Montfort', 'Commando Ponchardier'].includes(unit)) return 'marine';
+            if (['13e RDP', '4e RHFS'].includes(unit)) return 'terre';
+            if (unit === 'CPA 10') return 'air';
+            return 'echelon';
+        }
+
+        function logisticsScopeLabel(scope) {
+            return LOGISTICS_TEAM_SCOPES.find(item => item.id === scope)?.label || 'Échelon logistique';
         }
 
         function showLogisticsError(error) {
@@ -3405,6 +3486,7 @@
             state.stocks = [];
             state.vehicles = [];
             state.logisticsRequests = [];
+            state.logisticsTeamAssignments = [];
             state.emaAssignments = [];
             state.medicalBilans = [];
             state.intelligence = [];
@@ -3646,7 +3728,7 @@
                     const createdAt = Date.parse(item.createdAt || '');
                     const createdLabel = Number.isFinite(createdAt) ? new Date(createdAt).toLocaleString('fr-FR') : 'Date inconnue';
                     const handledLabel = item.handledBy ? ` · Pris en charge par ${escapeHtml(item.handledBy)}` : '';
-                    const canHandle = hasLogisticsManagement();
+                    const canHandle = canHandleLogisticsRequest(item);
                     const assignedToCurrentUser = item.assignedToUid === state.user?.uid;
                     const actions = canHandle ? status === 'EN_ATTENTE'
                         ? `<button type="button" onclick="updateLogisticsRequestStatus('${escapeHtml(item._fbKey)}','EN_PREPARATION')" class="bg-blue-800/70 hover:bg-blue-700 rounded px-2 py-1 text-[10px]">Prendre en charge</button><button type="button" onclick="updateLogisticsRequestStatus('${escapeHtml(item._fbKey)}','REFUSEE')" class="bg-red-900/50 hover:bg-red-800 rounded px-2 py-1 text-[10px]">Refuser</button>`
@@ -3658,8 +3740,8 @@
                         : '';
                     return `<article class="bg-input border rounded-lg p-3 flex flex-wrap items-start justify-between gap-3">
                         <div class="min-w-0 flex-1"><div class="flex flex-wrap items-center gap-2"><strong class="text-xs">${escapeHtml(item.item || 'Fourniture')}</strong><span class="text-[10px] text-slate-400">× ${Math.max(1, Number(item.quantity || 1))}</span><span class="text-[9px] px-2 py-1 rounded ${statusStyles[status] || statusStyles.EN_ATTENTE}">${statusLabels[status] || statusLabels.EN_ATTENTE}</span><span class="text-[9px] px-2 py-1 rounded bg-slate-800 text-slate-300">${escapeHtml(item.priority || 'NORMALE')}</span></div>
-                        <p class="text-[10px] text-slate-400 mt-1">${escapeHtml(item.unit || 'Unité non précisée')} · Demandé par ${escapeHtml(item.requestedBy || 'Utilisateur')} · ${escapeHtml(createdLabel)}${handledLabel}</p>
-                        <p class="text-[10px] text-slate-400 mt-1">${escapeHtml(item.details || 'Aucune précision')}${item.assignedTo ? ` · Logisticien : ${escapeHtml(item.assignedTo)}` : ''}</p>${status === 'PRETE' && item.stockId && !hasLogisticsInventoryManagement() ? '<p class="text-[10px] text-amber-200 mt-1">La validation finale et la sortie du stock sont réservées à un responsable ou gestionnaire.</p>' : ''}</div>
+                        <p class="text-[10px] text-slate-400 mt-1">${escapeHtml(item.unit || 'Unité non précisée')} · ${escapeHtml(logisticsScopeLabel(item.logisticsScope || logisticsScopeForUnit(item.unit)))} · Demandé par ${escapeHtml(item.requestedBy || 'Utilisateur')} · ${escapeHtml(createdLabel)}${handledLabel}</p>
+                        <p class="text-[10px] text-slate-400 mt-1">${escapeHtml(item.details || 'Aucune précision')}${item.assignedTo ? ` · Logisticien : ${escapeHtml(item.assignedTo)}` : ''}</p></div>
                         ${actions ? `<div class="flex flex-wrap gap-1">${actions}</div>` : ''}
                     </article>`;
                 }).join('');
@@ -3899,6 +3981,55 @@
             }
         }
 
+        function renderLogisticsTeamWorkspace(target) {
+            const availableScopes = LOGISTICS_TEAM_SCOPES.filter(scope => canManageLogisticsTeam(scope.id));
+            const scopeOptions = LOGISTICS_TEAM_SCOPES.map(scope =>
+                `<option value="${scope.id}">${escapeHtml(scope.label)}</option>`
+            ).join('');
+            const positionOptions = LOGISTICS_TEAM_POSITIONS.map(position =>
+                `<option value="${escapeHtml(position)}">${escapeHtml(position)}</option>`
+            ).join('');
+            const teamCards = LOGISTICS_TEAM_SCOPES.map(scope => {
+                const members = state.logisticsTeamAssignments.filter(member => member.scope === scope.id);
+                const canManage = canManageLogisticsTeam(scope.id);
+                return `<section class="bg-slate-950/50 border border-slate-700 rounded-xl p-3 space-y-2">
+                    <div class="flex items-center justify-between gap-2"><h4 class="text-xs font-bold text-white">${escapeHtml(scope.label)}</h4><span class="text-[9px] text-slate-500">${members.length} membre(s)</span></div>
+                    <div class="space-y-2">${members.length ? members.map(member => `<article class="bg-slate-900 border border-slate-800 rounded-lg p-2.5 flex items-center justify-between gap-2">
+                        <div><p class="text-xs font-semibold text-slate-100">${escapeHtml(member.memberName || 'Sans nom')}</p><p class="text-[10px] text-slate-400">${escapeHtml(member.grade || 'Grade non précisé')} · ${escapeHtml(member.position || 'Personnel logistique')}</p></div>
+                        ${canManage ? `<button type="button" data-logistics-team-delete="${escapeHtml(member._fbKey)}" class="text-red-400 hover:text-red-300 text-xs" aria-label="Retirer ${escapeHtml(member.memberName || 'ce membre')}"><i class="fa-solid fa-trash"></i></button>` : ''}
+                    </article>`).join('') : '<p class="text-[10px] text-slate-500">Aucun membre inscrit.</p>'}</div>
+                </section>`;
+            }).join('');
+            target.innerHTML = `<div class="space-y-4">
+                <div class="bg-input border border-slate-700 rounded-lg p-4 space-y-2">
+                    <h4 class="text-xs font-bold text-white">Hiérarchie logistique</h4>
+                    <p class="text-[10px] text-slate-300"><strong>Responsable logistique :</strong> gère l’ensemble de la logistique, des équipes, des cellules, des stocks et des véhicules.</p>
+                    <p class="text-[10px] text-slate-300"><strong>Second logistique :</strong> gère les équipes de l’échelon et les cellules Terre, Air et Espace, et peut superviser toutes les commandes.</p>
+                    <p class="text-[10px] text-slate-300"><strong>Chef logistique :</strong> gère l’équipe de l’échelon et traite ses commandes. <strong>Logisticien :</strong> prépare et livre les commandes de l’échelon.</p>
+                    <p class="text-[10px] text-slate-300"><strong>Personnel simple :</strong> peut uniquement commander. Les demandes des cellules d’armée relèvent du Responsable ou du Second.</p>
+                    <p class="text-[10px] text-amber-200">Ce registre ne donne aucun droit d’accès : la Fondation doit toujours attribuer l’accès Logistique et l’affectation fonctionnelle dans Administration.</p>
+                </div>
+                ${availableScopes.length ? `<form id="logisticsTeamForm" class="bg-input border border-slate-700 rounded-lg p-3 grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-5 gap-2">
+                    <input id="logisticsTeamMemberName" required maxlength="120" class="bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-xs" placeholder="Nom du membre">
+                    <input id="logisticsTeamMemberGrade" maxlength="60" class="bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-xs" placeholder="Grade (facultatif)">
+                    <select id="logisticsTeamMemberScope" required class="bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-xs">${scopeOptions}</select>
+                    <select id="logisticsTeamMemberPosition" required class="bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-xs">${positionOptions}</select>
+                    <button class="bg-orange-600 hover:bg-orange-500 rounded-lg px-3 py-2 text-xs font-bold">Ajouter au registre</button>
+                </form>` : ''}
+                <div class="grid grid-cols-1 xl:grid-cols-2 gap-3">${teamCards}</div>
+            </div>`;
+            const scopeSelect = target.querySelector('#logisticsTeamMemberScope');
+            if (scopeSelect) {
+                Array.from(scopeSelect.options).forEach(option => {
+                    option.disabled = !canManageLogisticsTeam(option.value);
+                    option.hidden = option.disabled;
+                });
+                if (scopeSelect.selectedOptions[0]?.disabled) {
+                    scopeSelect.value = availableScopes[0]?.id || '';
+                }
+            }
+        }
+
         function renderLogisticsWorkspace(moduleId) {
             const activeButton = document.querySelector('#mainNav .tab-btn.active[data-workspace-module]');
             const activeModule = moduleId || activeButton?.dataset.workspaceModule;
@@ -3931,17 +4062,14 @@
                 const delivered = requests.filter(item => ['LIVREE', 'RECUE'].includes(item.status)).length;
                 target.innerHTML = `<div class="grid grid-cols-2 xl:grid-cols-4 gap-3">${metric('Commandes totales', requests.length, 'text-blue-300')}${metric('À traiter', requests.filter(item => !['LIVREE', 'RECUE', 'REFUSEE'].includes(item.status)).length, 'text-amber-300')}${metric('Livrées', delivered, 'text-emerald-300')}${metric('Références sous seuil', lowStock.length, 'text-red-300')}</div><p class="text-[10px] text-slate-500">Indicateurs calculés à partir des commandes et stocks enregistrés.</p>`;
             } else if (activeModule === 'logistique_equipe') {
-                target.innerHTML = `<div class="bg-input border border-slate-700 rounded-lg p-4 space-y-2"><h4 class="text-xs font-bold text-white">Personnel logistique habilité</h4><p class="text-[10px] text-slate-400">La Fondation autorise l’accès à la catégorie Logistique puis attribue une affectation : Responsable, Gestionnaire ou Opérateur logistique. Les responsables et gestionnaires administrent aussi les stocks et les véhicules.</p><p class="text-[10px] text-amber-200">N’accorde ces affectations qu’aux membres autorisés par la Fondation.</p></div>`;
+                renderLogisticsTeamWorkspace(target);
             }
         }
 
         window.updateLogisticsRequestStatus = async (requestId, status) => {
-            if (!hasLogisticsManagement()) return;
             const request = state.logisticsRequests.find(item => item._fbKey === requestId);
             if (!request) return;
-            if (status === 'LIVREE' && request.stockId && !hasLogisticsInventoryManagement()) {
-                return alert('La validation finale avec sortie du stock est réservée à un responsable ou gestionnaire logistique.');
-            }
+            if (!canHandleLogisticsRequest(request)) return alert('Ton affectation logistique ne permet pas de traiter cette commande.');
             const transitions = {
                 EN_ATTENTE: ['EN_PREPARATION', 'REFUSEE'],
                 EN_PREPARATION: ['PRETE'],
@@ -3961,6 +4089,7 @@
                 if (status === 'LIVREE' && request.stockId) {
                     const claim = await ref.transaction(current => {
                         if (!current || current.status !== 'PRETE'
+                                || !canHandleLogisticsRequest(current)
                             || (current.assignedToUid && current.assignedToUid !== state.user.uid && !isAccessAdmin())) return;
                         return {
                             ...current,
@@ -4498,6 +4627,7 @@
                 subscribeValue('logistique/stocks', snap => { state.stocks = toFirebaseList(snap); renderLogistics(); }, activeSubscriptions, showLogisticsError);
                 subscribeValue('logistique/vehicles', snap => { state.vehicles = toFirebaseList(snap); renderLogistics(); }, activeSubscriptions, showLogisticsError);
                 subscribeValue('logistique/requests', snap => { state.logisticsRequests = toFirebaseList(snap); renderLogistics(); }, activeSubscriptions, showLogisticsError);
+                subscribeValue('logistique/teamAssignments', snap => { state.logisticsTeamAssignments = toFirebaseList(snap); renderLogistics(); }, activeSubscriptions, showLogisticsError);
             }
             if (hasTabAccess('rapports')) {
                 subscribeValue('rapports/disciplinaires', snap => { state.disciplinaryReports = toFirebaseList(snap); renderReports(); }, activeSubscriptions, showReportError);
@@ -4841,6 +4971,7 @@
             const visiteSubmit = document.getElementById('medicalVisiteSubmit');
             if (visiteSubmit) visiteSubmit.disabled = !canPerformMedicalPermission('visites');
             document.getElementById('btnSaveGlobal').classList.toggle('hidden', !isAccessAdmin());
+            updateEnaFormationOptions();
             updateFicheEditMode();
         }
 
@@ -6171,6 +6302,7 @@
                     item: itemName,
                     stockId: stock ? stock._fbKey : '',
                     unit,
+                    logisticsScope: logisticsScopeForUnit(unit),
                     priority: ['NORMALE', 'HAUTE', 'URGENTE'].includes(priority) ? priority : 'NORMALE',
                     quantity,
                     details,
@@ -6189,7 +6321,7 @@
             });
             document.getElementById('logisticsStockForm')?.addEventListener('submit', event => {
                 event.preventDefault();
-                if (!hasLogisticsInventoryManagement()) return alert('Une affectation Responsable ou Gestionnaire logistique est requise pour modifier les stocks.');
+                if (!hasLogisticsInventoryManagement()) return alert('Une affectation Responsable logistique est requise pour modifier les stocks.');
                 const name = document.getElementById('logisticsStockName').value.trim();
                 const quantity = Number(document.getElementById('logisticsStockQuantity').value);
                 const minimum = Number(document.getElementById('logisticsStockMinimum').value);
@@ -6199,12 +6331,44 @@
             });
             document.getElementById('logisticsVehicleForm')?.addEventListener('submit', event => {
                 event.preventDefault();
-                if (!hasLogisticsInventoryManagement()) return alert('Une affectation Responsable ou Gestionnaire logistique est requise pour modifier le parc véhicule.');
+                if (!hasLogisticsInventoryManagement()) return alert('Une affectation Responsable logistique est requise pour modifier le parc véhicule.');
                 const name = document.getElementById('logisticsVehicleName').value.trim();
                 const status = document.getElementById('logisticsVehicleStatus').value;
                 if (!name) return;
                 db.ref('logistique/vehicles').push().set({ name, status, updatedAt: new Date().toISOString() })
                     .then(() => event.target.reset()).catch(showLogisticsError);
+            });
+            document.getElementById('tab-logistique')?.addEventListener('submit', async event => {
+                if (event.target.id !== 'logisticsTeamForm') return;
+                event.preventDefault();
+                const memberName = document.getElementById('logisticsTeamMemberName').value.trim();
+                const grade = document.getElementById('logisticsTeamMemberGrade').value.trim();
+                const scope = document.getElementById('logisticsTeamMemberScope').value;
+                const position = document.getElementById('logisticsTeamMemberPosition').value;
+                if (!memberName || !LOGISTICS_TEAM_SCOPES.some(item => item.id === scope)
+                    || !LOGISTICS_TEAM_POSITIONS.includes(position) || !canManageLogisticsTeam(scope)) {
+                    return alert('Ton affectation logistique ne permet pas de gérer cette équipe.');
+                }
+                const timestamp = new Date().toISOString();
+                try {
+                    await db.ref('logistique/teamAssignments').push().set({
+                        memberName,
+                        grade,
+                        scope,
+                        position,
+                        createdAt: timestamp,
+                        updatedAt: timestamp,
+                        updatedByUid: state.user.uid
+                    });
+                    event.target.reset();
+                    renderLogistics();
+                } catch (error) {
+                    showLogisticsError(error);
+                }
+            });
+            document.getElementById('tab-logistique')?.addEventListener('click', event => {
+                const remove = event.target.closest('button[data-logistics-team-delete]');
+                if (remove) window.deleteLogisticsTeamAssignment(remove.dataset.logisticsTeamDelete);
             });
             document.getElementById('operationsCreateForm')?.addEventListener('submit', event => {
                 event.preventDefault();
@@ -6695,35 +6859,47 @@
                 e.target.reset();
             });
 
-            document.getElementById('formAddPersonnel').addEventListener('submit', (e) => {
+            document.getElementById('formAddPersonnel').addEventListener('submit', async (e) => {
                 e.preventDefault();
                 if (!checkPermission('MOD')) return;
+                const formation = document.getElementById('pForm').value;
+                if (!canManageEnaFormation(formation)) return alert('Ton affectation ENA ne permet pas de gérer cette formation.');
                 const dt = document.getElementById('pDateTime').value;
                 const dateObj = dt ? new Date(dt) : new Date();
-               db.ref('effectifs').push({
-                    id: Date.now().toString(),
-                    nom: document.getElementById('pNom').value,
-                    grade: document.getElementById('pGrade').value,
-                    mat: document.getElementById('pMat').value,
-                    aff: document.getElementById('pUnite').value || 'N/A',
-                    form: document.getElementById('pForm').value,
-                    dateDemande: `${dateObj.toLocaleDateString('fr-FR')} à ${dateObj.toLocaleTimeString('fr-FR', {hour: '2-digit', minute: '2-digit'})}`,
-                    eval: { evaluee: false }
-                });
-                e.target.reset();
+                try {
+                    await db.ref('effectifs').push({
+                        id: Date.now().toString(),
+                        nom: document.getElementById('pNom').value,
+                        grade: document.getElementById('pGrade').value,
+                        mat: document.getElementById('pMat').value,
+                        aff: document.getElementById('pUnite').value || 'N/A',
+                        form: formation,
+                        dateDemande: `${dateObj.toLocaleDateString('fr-FR')} à ${dateObj.toLocaleTimeString('fr-FR', {hour: '2-digit', minute: '2-digit'})}`,
+                        eval: { evaluee: false }
+                    });
+                    e.target.reset();
+                } catch (error) {
+                    showSyncError(error);
+                }
             });
 
-            document.getElementById('formAddSession').addEventListener('submit', (e) => {
+            document.getElementById('formAddSession').addEventListener('submit', async (e) => {
                 e.preventDefault();
+                const formation = document.getElementById('sessForm').value;
+                if (!canManageEnaFormation(formation)) return alert('Ton affectation ENA ne permet pas de programmer cette formation.');
                 const d = new Date(document.getElementById('sessDate').value);
-                db.ref('sessions').push({
-                    id: Date.now().toString(),
-                    formation: document.getElementById('sessForm').value,
-                    date: `${d.toLocaleDateString('fr-FR')} à ${d.toLocaleTimeString('fr-FR', {hour: '2-digit', minute:'2-digit'})}`,
-                    lieu: document.getElementById('sessLieu').value,
-                    instructeur: document.getElementById('sessInstructeur').value
-                });
-                e.target.reset();
+                try {
+                    await db.ref('sessions').push({
+                        id: Date.now().toString(),
+                        formation,
+                        date: `${d.toLocaleDateString('fr-FR')} à ${d.toLocaleTimeString('fr-FR', {hour: '2-digit', minute:'2-digit'})}`,
+                        lieu: document.getElementById('sessLieu').value,
+                        instructeur: document.getElementById('sessInstructeur').value
+                    });
+                    e.target.reset();
+                } catch (error) {
+                    showSyncError(error);
+                }
             });
 
             document.getElementById('formAddDecoration').addEventListener('submit', (e) => {
@@ -6749,12 +6925,14 @@
                 }
             });
 
-            document.getElementById('evalForm').addEventListener('submit', (e) => {
+            document.getElementById('evalForm').addEventListener('submit', async (e) => {
                 e.preventDefault();
                 const candidateId = document.getElementById('evalCandidateId').value;
                 const candidate = state.effectifs.find(item => item._fbKey === candidateId || item.id === candidateId);
-                if (candidate && candidate._fbKey) {
-                    db.ref(`effectifs/${candidate._fbKey}/eval`).set({
+                if (!candidate || !candidate._fbKey) return alert('Candidat introuvable.');
+                if (!canManageEnaFormation(candidate.form)) return alert('Ton affectation ENA ne permet pas d’évaluer cette formation.');
+                try {
+                    await db.ref(`effectifs/${candidate._fbKey}/eval`).set({
                         evaluee: true,
                         resultat: document.getElementById('evalResultat').value,
                         note: document.getElementById('evalNote').value,
@@ -6764,6 +6942,8 @@
                         dateEval: new Date().toLocaleDateString('fr-FR')
                     });
                     closeEvalModal();
+                } catch (error) {
+                    showSyncError(error);
                 }
             });
 
@@ -7159,12 +7339,16 @@
             const specialtyAssignmentHtml = (uid, assignments, prefix) => `<div class="rounded-lg border border-slate-700 bg-slate-950/40 p-2">
                 <p class="text-[9px] uppercase tracking-wider text-slate-500 font-bold mb-1">Affectations fonctionnelles</p>
                 <p class="text-[9px] text-slate-500 mb-2">L’affectation précise les fonctions; coche aussi l’accès à l’onglet de la catégorie ci-dessus.</p>
+                <p class="text-[9px] text-slate-400 mb-2">ENA : Directeur/Adjoint = tout; Chef des Instructeurs = formations officiers; Formateur Principal = sous-officiers; Instructeur = CAT1 à CC1; Aspirant Instructeur = FGI.</p>
+                <p class="text-[9px] text-slate-400 mb-2">Logistique : Responsable = tout; Second = équipes et cellules; Chef = équipe de l’échelon; Logisticien = commandes de l’échelon; personnel sans affectation = commandes uniquement.</p>
                 <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-5 gap-2">${SPECIALTY_ASSIGNMENTS.map(category => {
                     const selected = assignments?.[category.id] || '';
+                    const legacyLogisticsRoles = category.id === 'logistique' ? ['Gestionnaire logistique', 'Opérateur logistique'] : [];
                     return `<label class="text-[9px] text-slate-400">${escapeHtml(category.label)}
                         <select data-${prefix}-specialty-category="${escapeHtml(category.id)}" data-${prefix}-specialty-uid="${escapeHtml(uid)}" class="mt-1 w-full bg-slate-900 border border-slate-700 rounded p-1.5 text-[10px]">
                             <option value="">Aucune affectation</option>
                             ${category.roles.map(role => `<option value="${escapeHtml(role)}" ${selected === role ? 'selected' : ''}>${escapeHtml(role)}</option>`).join('')}
+                            ${legacyLogisticsRoles.map(role => `<option value="${escapeHtml(role)}" ${selected === role ? 'selected' : ''}>${escapeHtml(role)} (ancien rôle)</option>`).join('')}
                         </select>
                     </label>`;
                 }).join('')}</div>
@@ -7589,6 +7773,16 @@
             if (!k || !hasLogisticsInventoryManagement() || !confirm('Supprimer ce véhicule ?')) return;
             db.ref(`logistique/vehicles/${k}`).remove().catch(showLogisticsError);
         };
+        window.deleteLogisticsTeamAssignment = async key => {
+            const member = state.logisticsTeamAssignments.find(item => item._fbKey === key);
+            if (!member || !canManageLogisticsTeam(member.scope)) return alert('Ton affectation logistique ne permet pas de gérer cette équipe.');
+            if (!confirm(`Retirer ${member.memberName || 'ce membre'} du registre ?`)) return;
+            try {
+                await db.ref(`logistique/teamAssignments/${key}`).remove();
+            } catch (error) {
+                showLogisticsError(error);
+            }
+        };
         window.deleteDisciplinaryReport = k => {
             if (!k || !confirm('Supprimer définitivement ce rapport disciplinaire ?')) return;
             const report = state.disciplinaryReports.find(item => item._fbKey === k);
@@ -7910,7 +8104,7 @@
                 <td class="p-2.5">${escapeHtml(item.form || 'Formation non précisée')}</td>
                 <td class="p-2.5"><span class="px-2 py-0.5 rounded text-[10px] font-bold ${statusStyle}">${statusLabel}</span></td>
                 <td class="p-2.5 text-right whitespace-nowrap space-x-1">
-                    <button type="button" data-eval-key="${firebaseKey}" class="px-2 py-1 bg-blue-600 text-white rounded text-[10px]">${status === 'pending' ? 'Évaluer' : 'Modifier'}</button>
+                    ${canManageEnaFormation(item.form) ? `<button type="button" data-eval-key="${firebaseKey}" class="px-2 py-1 bg-blue-600 text-white rounded text-[10px]">${status === 'pending' ? 'Évaluer' : 'Modifier'}</button>` : ''}
                     ${status === 'passed' ? `<button type="button" data-diploma-key="${firebaseKey}" class="px-2 py-1 bg-amber-600 text-white rounded text-[10px]">Diplôme</button>` : ''}
                     <button type="button" data-delete-key="${firebaseKey}" data-delete-name="${escapeHtml(item.nom || '')}" class="px-2 py-1 bg-red-900/40 text-red-300 rounded text-[10px]" aria-label="Supprimer cette formation"><i class="fa-solid fa-trash"></i></button>
                 </td>
@@ -7999,6 +8193,7 @@
 
         window.openEvalModal = (candidateId) => {
             const candidate = state.effectifs.find(item => item._fbKey === candidateId || item.id === candidateId); if(!candidate) return;
+            if (!canManageEnaFormation(candidate.form)) return alert('Ton affectation ENA ne permet pas d’évaluer cette formation.');
             document.getElementById('evalCandidateId').value = candidate._fbKey || candidate.id;
             document.getElementById('evalCandidateName').value = `${candidate.grade} ${candidate.nom}`;
             document.getElementById('evalFormName').value = candidate.form;
