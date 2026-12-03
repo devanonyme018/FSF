@@ -6066,7 +6066,7 @@
                         const credential = await auth.createUserWithEmailAndPassword(email, password);
                         await credential.user.updateProfile({ displayName: name });
                         await credential.user.sendEmailVerification();
-                        setAuthMessage('Compte créé. Consulte tes e-mails et vérifie ton adresse, puis reconnecte-toi.');
+                        setAuthMessage('Compte créé. Consulte tes e-mails et vérifie ton adresse. Reviens ici : le portail actualisera ton compte.');
                     } else {
                         await auth.signInWithEmailAndPassword(email, password);
                     }
@@ -6093,14 +6093,28 @@
                     showAccessStatus(firebaseErrorMessage(error), { showResend: true, showRefresh: true });
                 }
             });
-            document.getElementById('btnRefreshVerification').addEventListener('click', async () => {
+            let verificationRefreshInProgress = false;
+            const refreshEmailVerification = async () => {
+                if (verificationRefreshInProgress || !auth.currentUser || auth.currentUser.emailVerified) return;
+                verificationRefreshInProgress = true;
                 try {
                     await auth.currentUser.reload();
                     await handleAuthStateChange(auth.currentUser);
                 } catch (error) {
                     showAccessStatus(firebaseErrorMessage(error), { showResend: true, showRefresh: true });
+                } finally {
+                    verificationRefreshInProgress = false;
                 }
-            });
+            };
+            document.getElementById('btnRefreshVerification').addEventListener('click', refreshEmailVerification);
+            const checkEmailVerificationOnReturn = () => {
+                if (document.visibilityState === 'visible'
+                    && !document.getElementById('accessStatusModal').classList.contains('hidden')) {
+                    refreshEmailVerification();
+                }
+            };
+            window.addEventListener('focus', checkEmailVerificationOnReturn);
+            document.addEventListener('visibilitychange', checkEmailVerificationOnReturn);
             document.getElementById('btnPendingLogout').addEventListener('click', signOutFromPortal);
             document.getElementById('btnLogout').addEventListener('click', signOutFromPortal);
 
