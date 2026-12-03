@@ -617,7 +617,6 @@
             <div id="applicationFormContainer" class="hidden border-t border-slate-700 pt-4">
                 <form id="applicationForm" class="space-y-3">
                     <div><label for="applicationName" class="block text-xs text-slate-400 mb-1">Nom complet</label><input id="applicationName" required class="w-full bg-input border rounded-lg p-2 text-sm"></div>
-                    <div><label for="applicationReason" class="block text-xs text-slate-400 mb-1">Pourquoi souhaites-tu rejoindre la FSF ?</label><textarea id="applicationReason" rows="3" maxlength="500" required class="w-full bg-input border rounded-lg p-2 text-sm"></textarea></div>
                     <button type="submit" class="w-full bg-blue-600 hover:bg-blue-500 text-white font-semibold text-sm rounded-lg py-2">Envoyer ma demande</button>
                 </form>
             </div>
@@ -3935,10 +3934,10 @@
             const memberSelect = document.getElementById('disciplinaryReportMember');
             if (memberSelect) {
                 const selected = memberSelect.value;
-                memberSelect.innerHTML = '<option value="">Sélectionner…</option>' + state.effectifs
+                memberSelect.innerHTML = '<option value="">Sélectionner…</option>' + getUniqueMilitaires()
                     .slice()
-                    .sort((a, b) => String(a.nom || a.name || '').localeCompare(String(b.nom || b.name || '')))
-                    .map(member => `<option value="${escapeHtml(member._fbKey)}">${escapeHtml(member.nom || member.name || 'Membre')}</option>`).join('')
+                    .sort((a, b) => String(a.nom || a.name || '').localeCompare(String(b.nom || b.name || ''), 'fr'))
+                    .map(member => `<option value="${escapeHtml(member._fbKey)}">${escapeHtml([member.grade, member.nom || member.name || 'Membre', member.mat].filter(Boolean).join(' · '))}</option>`).join('')
                     + '<option value="__custom__">Saisir un nom manuellement…</option>';
                 if (selected) memberSelect.value = selected;
                 const customInput = document.getElementById('disciplinaryReportMemberCustom');
@@ -6114,7 +6113,7 @@
                 try {
                     await db.ref(`userApplications/${uid}`).set({
                         uid, email: auth.currentUser.email, name: document.getElementById('applicationName').value.trim(),
-                        reason: document.getElementById('applicationReason').value.trim(), status: 'pending', createdAt: new Date().toISOString()
+                        status: 'pending', createdAt: new Date().toISOString()
                     });
                     document.getElementById('applicationForm').reset();
                     showAccessStatus('Ta demande a été envoyée et attend la validation d’un administrateur.');
@@ -7394,7 +7393,7 @@
                 adminDataStatus.classList.toggle('text-amber-200', denied.length > 0);
             }
             const pending = allPending.filter(application =>
-                `${application.name || ''} ${application.email || ''} ${application.reason || ''}`.toLocaleLowerCase('fr').includes(applicationQuery)
+                `${application.name || ''} ${application.email || ''}`.toLocaleLowerCase('fr').includes(applicationQuery)
             );
             const applicationsCount = document.getElementById('adminApplicationsCount');
             if (applicationsCount) applicationsCount.textContent = applicationsReady && allPending.length ? `${pending.length}/${allPending.length}` : '';
@@ -7405,7 +7404,6 @@
                 const selectedTabs = Object.fromEntries((DEFAULT_TABS_BY_ROLE[defaultRole] || []).map(tabId => [tabId, true]));
                 return `<article class="bg-input border border-amber-500/20 p-3 rounded-xl space-y-3">
                     <div><p class="font-bold text-white">${escapeHtml(application.name || 'Nom non renseigné')} <span class="font-normal text-slate-400">(${escapeHtml(application.email || '')})</span></p>
-                    <p class="mt-1 text-slate-300">${escapeHtml(application.reason || 'Aucun motif fourni')}</p>
                     <p class="text-[10px] text-slate-500">${escapeHtml(application.createdAt || '')}</p></div>
                     <div class="flex flex-wrap items-center gap-2">
                         <label class="text-slate-400">Rôle <select data-application-role="${escapeHtml(application._fbKey)}" class="bg-slate-900 border border-slate-700 rounded p-1.5">${rolesHtml(defaultRole)}</select></label>
