@@ -38,6 +38,12 @@
         .brand-sub { display: block; margin-top: 3px; color: var(--muted); font-size: .62rem; letter-spacing: .2em; }
         .nav-links { display: flex; align-items: center; gap: 30px; color: #d0d5c9; font-size: .83rem; }
         .nav-links a:not(.button):hover { color: var(--olive); }
+        .nav-poles { position: relative; padding: 0; border: 0; background: transparent; }
+        .nav-poles > summary { display: block; font-size: .83rem; font-weight: 400; list-style: none; white-space: nowrap; }
+        .nav-poles > summary::after { content: "⌄"; margin-left: 5px; color: var(--olive); font-size: .9rem; }
+        .nav-poles-menu { position: absolute; z-index: 12; top: calc(100% + 24px); left: -12px; min-width: 230px; padding: 7px; border: 1px solid var(--line); background: var(--surface); box-shadow: 0 12px 30px rgba(0,0,0,.35); }
+        .nav-poles-menu a { display: block; padding: 10px 12px; font-size: .8rem; }
+        .nav-poles-menu a:hover { background: rgba(182,197,140,.08); color: var(--olive); }
         .button { min-height: 46px; display: inline-flex; align-items: center; justify-content: center; gap: 10px; padding: 0 19px; border: 1px solid var(--olive); background: var(--olive); color: #182017; font-size: .77rem; font-weight: 800; letter-spacing: .07em; text-transform: uppercase; transition: background .2s, color .2s, transform .2s; }
         .button:hover { transform: translateY(-2px); background: #d0daa9; border-color: #d0daa9; }
         .button-outline { border-color: rgba(233, 239, 222, .36); background: transparent; color: var(--text); }
@@ -96,6 +102,7 @@
         .regiment-card p { margin-bottom: 12px; }
         .regiment-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 470px), 1fr)); gap: 16px; }
         .service-poles { display: grid; gap: 30px; }
+        .service-pole { scroll-margin-top: 100px; }
         .service-pole-heading { margin: 0 0 14px; color: var(--olive); font-family: var(--serif); font-size: 1.65rem; font-weight: 500; }
         .regiment-card ul { margin: 0 0 12px; padding-left: 20px; color: var(--muted); font-size: .88rem; line-height: 1.75; }
         .regiment-motto { display: block; margin-top: 20px; color: var(--olive); font-size: .78rem; font-weight: 800; letter-spacing: .12em; }
@@ -132,6 +139,9 @@
             .nav-links { position: absolute; top: 100%; left: 0; right: 0; display: none; align-items: stretch; gap: 0; padding: 10px 24px 22px; border-bottom: 1px solid var(--line); background: #101712; }
             .nav-links.open { display: flex; flex-direction: column; }
             .nav-links > a:not(.button) { padding: 13px 0; border-bottom: 1px solid var(--line); }
+            .nav-poles { width: 100%; }
+            .nav-poles > summary { padding: 13px 0; border-bottom: 1px solid var(--line); }
+            .nav-poles-menu { position: static; min-width: 0; padding: 4px 0 4px 12px; border: 0; background: transparent; box-shadow: none; }
             .nav-links .button { margin-top: 14px; }
             .hero { min-height: 600px; }
             .hero-insignia { right: -13%; width: 49vw; opacity: .4; }
@@ -180,6 +190,14 @@
             <nav class="nav-links" id="primary-nav" aria-label="Navigation principale">
                 <a href="#communaute">La communauté</a>
                 <a href="#immersion">Le serveur RP</a>
+                <details class="nav-poles">
+                    <summary>Les pôles</summary>
+                    <div class="nav-poles-menu">
+                        <a href="#pole-terre">Armée de Terre</a>
+                        <a href="#pole-air-espace">Armée de l’Air et de l’Espace</a>
+                        <a href="#pole-marine">Marine Nationale</a>
+                    </div>
+                </details>
                 <a href="#parcours">Nous rejoindre</a>
                 <a href="#questions">Questions</a>
                 <a class="button" href="https://discord.gg/2RFHrXWj6D" target="_blank" rel="noopener noreferrer">Rejoindre Discord <span aria-hidden="true">↗</span></a>
@@ -267,7 +285,7 @@
                     <p>Découvre les unités représentées dans notre univers RP sur BRM5. Leurs missions et leur organisation sont adaptées au jeu.</p>
                 </div>
                 <div class="service-poles">
-                    <section class="service-pole">
+                    <section class="service-pole" id="pole-terre">
                         <h3 class="service-pole-heading">Pôle Armée de Terre</h3>
                         <div class="regiment-grid">
                             <article class="path-card regiment-card">
@@ -289,7 +307,7 @@
                             </article>
                         </div>
                     </section>
-                    <section class="service-pole">
+                    <section class="service-pole" id="pole-air-espace">
                         <h3 class="service-pole-heading">Pôle Armée de l’Air et de l’Espace</h3>
                         <div class="regiment-grid">
                             <article class="path-card regiment-card">
@@ -304,7 +322,7 @@
                             </article>
                         </div>
                     </section>
-                    <section class="service-pole">
+                    <section class="service-pole" id="pole-marine">
                         <h3 class="service-pole-heading">Pôle Marine Nationale</h3>
                         <div class="regiment-grid">
                             <article class="path-card regiment-card">
@@ -425,6 +443,7 @@
                 primaryNav.classList.remove('open');
                 menuToggle.setAttribute('aria-expanded', 'false');
                 menuToggle.setAttribute('aria-label', 'Ouvrir le menu');
+                primaryNav.querySelectorAll('details').forEach(item => { item.open = false; });
             }
         });
 
