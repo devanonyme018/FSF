@@ -91,6 +91,23 @@
         .path-num { color: var(--olive); font-family: var(--serif); font-size: 1.2rem; }
         .path-card h3 { margin: 36px 0 12px; font-family: var(--serif); font-size: 1.55rem; font-weight: 500; }
         .path-card p { color: var(--muted); font-size: .88rem; line-height: 1.75; }
+        .regiment-card { min-height: 0; }
+        .regiment-card h3 { margin-top: 24px; }
+        .regiment-card p { margin-bottom: 12px; }
+        .regiment-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 470px), 1fr)); gap: 16px; }
+        .service-poles { display: grid; gap: 30px; }
+        .service-pole-heading { margin: 0 0 14px; color: var(--olive); font-family: var(--serif); font-size: 1.65rem; font-weight: 500; }
+        .regiment-card ul { margin: 0 0 12px; padding-left: 20px; color: var(--muted); font-size: .88rem; line-height: 1.75; }
+        .regiment-motto { display: block; margin-top: 20px; color: var(--olive); font-size: .78rem; font-weight: 800; letter-spacing: .12em; }
+        .unit-apply { margin-top: 20px; }
+        .marine-units { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: 12px; margin-top: 22px; }
+        .marine-unit { padding: 18px; border: 1px solid var(--line); background: rgba(255,255,255,.02); }
+        .marine-unit h4 { margin: 0 0 9px; color: var(--text); font-size: .88rem; }
+        .marine-unit p { margin: 0; color: var(--muted); font-size: .8rem; line-height: 1.7; }
+        .marine-unit strong { display: block; margin-top: 10px; color: var(--olive); font-size: .7rem; letter-spacing: .06em; text-transform: uppercase; }
+        .marine-section-title { margin: 24px 0 0; color: var(--text); font-size: .78rem; letter-spacing: .08em; }
+        .marine-stac { margin-top: 18px; padding: 14px 16px; border-left: 2px solid var(--olive); background: rgba(182,197,140,.07); color: var(--muted); font-size: .82rem; line-height: 1.7; }
+        .marine-apply { margin-top: 20px; }
         .path-arrow { position: absolute; right: 25px; bottom: 24px; color: var(--olive); font-size: 1.15rem; }
         .member-panel { position: relative; display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 30px; padding: 54px; overflow: hidden; border: 1px solid rgba(182, 197, 140, .34); background: radial-gradient(ellipse at 95% 0%, rgba(182, 197, 140, .15), transparent 42%), var(--surface); }
         .member-panel h2 { margin: 15px 0 12px; font-family: var(--serif); font-size: clamp(2rem, 4vw, 3.1rem); font-weight: 500; }
@@ -238,6 +255,102 @@
                     <article class="path-card"><span class="path-num">04 · UNIVERS</span><h3>Un cadre cohérent</h3><p>Retrouve un univers de roleplay avec équipements, véhicules et ressources adaptés aux scénarios fictifs du serveur.</p></article>
                     <article class="path-card"><span class="path-num">05 · COMMUNAUTÉ</span><h3>Une équipe motivée</h3><p>Partage l’expérience avec des joueurs qui apprécient le sérieux, la cohérence du jeu et la camaraderie.</p></article>
                     <article class="path-card"><span class="path-num">06 · À DÉCOUVRIR</span><h3>Ta prochaine aventure</h3><p>Rejoins la communauté pour découvrir les informations du serveur, poser tes questions et prendre part au roleplay.</p><span class="path-arrow" aria-hidden="true">↗</span></article>
+                </div>
+            </div>
+        </section>
+
+        <section class="section" id="regiments">
+            <div class="shell">
+                <div class="section-heading">
+                    <div class="eyebrow">Nos régiments</div>
+                    <h2>Des unités au cœur du roleplay.</h2>
+                    <p>Découvre les unités représentées dans notre univers RP sur BRM5. Leurs missions et leur organisation sont adaptées au jeu.</p>
+                </div>
+                <div class="service-poles">
+                    <section class="service-pole">
+                        <h3 class="service-pole-heading">Pôle Armée de Terre</h3>
+                        <div class="regiment-grid">
+                            <article class="path-card regiment-card">
+                                <span class="path-num">🇫🇷 · 4e RHFS</span>
+                                <h3>4e Régiment d’hélicoptères des forces spéciales</h3>
+                                <p>Dans notre univers RP, le 4e RHFS est une unité spécialisée de l’Armée de Terre française dédiée à l’appui aéromobile des forces spéciales. Il assure notamment le transport, l’insertion et l’extraction des équipes, ainsi que l’appui aux opérations grâce à ses équipages et à ses aéronefs spécialisés.</p>
+                                <p>Sur BRM5, le régiment s’organise autour de plusieurs EOS : Gazelle, NH90 FS et Maintenance. Il rassemble pilotes, chefs de bord, MEOS et mécaniciens qualifiés.</p>
+                                <p>Son objectif : discipline, maîtrise aéronautique, cohésion et professionnalisme au service des opérations.</p>
+                                <strong class="regiment-motto">« NULLE PART SANS NOUS »</strong>
+                                <a class="button unit-apply" href="https://docs.google.com/forms/d/e/1FAIpQLSedlhGXm18VLSOSKIg0Q4S9zryf9OMgU9_CzhuJdupR_mMp9g/viewform?usp=publish-editor" target="_blank" rel="noopener noreferrer">Candidater au 4e RHFS <span aria-hidden="true">↗</span></a>
+                            </article>
+                            <article class="path-card regiment-card">
+                                <span class="path-num">🇫🇷 · 13e RDP</span>
+                                <h3>13e Régiment de dragons parachutistes</h3>
+                                <p>Dans notre univers RP, l’escouade des dragons parachutistes se consacre aux scénarios de reconnaissance et de renseignement. Sous le commandement de Valmont, elle observe les zones de jeu et transmet les informations recueillies pour aider les autres régiments à préparer leurs missions.</p>
+                                <p>Les missions du 13e RDP mettent l’accent sur la discrétion en jeu, la patience, la cohésion et le partage d’informations. Chaque opération s’inscrit dans le roleplay et suit les règles du serveur.</p>
+                                <strong class="regiment-motto">« AU-DELÀ DU POSSIBLE »</strong>
+                                <a class="button unit-apply" href="https://docs.google.com/forms/d/e/1FAIpQLSdFuRyhemXgyM450msnQfTtJysd3jKc4oXsBE7yIo1FO0r3bA/viewform?usp=publish-editor" target="_blank" rel="noopener noreferrer">Candidater au 13e RDP <span aria-hidden="true">↗</span></a>
+                            </article>
+                        </div>
+                    </section>
+                    <section class="service-pole">
+                        <h3 class="service-pole-heading">Pôle Armée de l’Air et de l’Espace</h3>
+                        <div class="regiment-grid">
+                            <article class="path-card regiment-card">
+                                <span class="path-num">🇫🇷 · CPA 10</span>
+                                <h3>Commando parachutiste de l’air n° 10</h3>
+                                <p>Dans notre univers RP, le CPA 10 est une unité d’élite des Forces spéciales de l’Armée de l’Air et de l’Espace, spécialisée dans les opérations les plus exigeantes. Héritier des traditions des commandos parachutistes de l’air, il est composé d’opérateurs sélectionnés et entraînés pour intervenir dans des environnements complexes.</p>
+                                <p>Sur le serveur, il est chargé de missions à haute valeur opérationnelle : reconnaissance, renseignement, sécurisation de zones sensibles, infiltration, exfiltration, protection de personnalités et soutien aux autres unités lors d’opérations spéciales.</p>
+                                <p>Ses membres font preuve de discipline et de professionnalisme, d’une excellente communication radio, d’esprit d’équipe et de sang-froid. Ils respectent la chaîne de commandement et maîtrisent les procédures tactiques et le roleplay militaire.</p>
+                                <p>Le recrutement est volontairement exigeant afin de maintenir un niveau de réalisme élevé. Seuls les candidats motivés, sérieux et capables de travailler en équipe pourront rejoindre les rangs du CPA 10.</p>
+                                <strong class="regiment-motto">« AU-DESSUS DE LA MÊLÉE »</strong>
+                                <a class="button unit-apply" href="https://docs.google.com/forms/d/e/1FAIpQLSeTttCWUm39eygB9JnQa5iKLJKRA4FfiUU_AT6eUQdvsoPP1g/viewform?usp=header" target="_blank" rel="noopener noreferrer">Candidater au CPA 10 <span aria-hidden="true">↗</span></a>
+                            </article>
+                        </div>
+                    </section>
+                    <section class="service-pole">
+                        <h3 class="service-pole-heading">Pôle Marine Nationale</h3>
+                        <div class="regiment-grid">
+                            <article class="path-card regiment-card">
+                                <span class="path-num">🇫🇷 · RECRUTEMENT OUVERT</span>
+                                <h3>Un pôle tourné vers les opérations maritimes et aéronavales</h3>
+                                <p>Dans notre univers RP, le pôle Marine réunit commandos et équipages aéronavals autour de scénarios en mer. Les membres prennent part à des missions de protection, de reconnaissance et de soutien aux autres unités. Le recrutement recherche des joueurs sérieux, fiables et capables de communiquer et de travailler en équipe.</p>
+
+                                <h4 class="marine-section-title">FORFUSCO · COMMANDOS MARINE</h4>
+                                <div class="marine-units">
+                                    <section class="marine-unit">
+                                        <h4>Commando Jaubert · Assaut</h4>
+                                        <p>Intervient dans les scénarios d’assaut maritime et de protection de personnes. Cette unité demande sang-froid, discipline et bonne coordination en équipe.</p>
+                                        <strong>8 places maximum</strong>
+                                    </section>
+                                    <section class="marine-unit">
+                                        <h4>Commando de Montfort · Appui</h4>
+                                        <p>Apporte un rôle d’observation et d’appui à distance aux équipes engagées dans les scénarios, avec une attention particulière à la patience et à la précision.</p>
+                                        <strong>4 places maximum</strong>
+                                    </section>
+                                    <section class="marine-unit">
+                                        <h4>Commando Ponchardier · Soutien nautique</h4>
+                                        <p>Contribue au soutien opérationnel et aux déplacements nautiques en jeu. Ses membres participent à la préparation et à la coordination des moyens de l’équipe.</p>
+                                        <strong>6 places maximum</strong>
+                                    </section>
+                                </div>
+
+                                <h4 class="marine-section-title">AÉRONAUTIQUE NAVALE</h4>
+                                <div class="marine-units">
+                                    <section class="marine-unit">
+                                        <h4>Flottille 33F · NH90 / Caïman Marine</h4>
+                                        <p>Équipages dédiés au transport et au soutien des scénarios maritimes depuis les airs. Le rôle demande coordination, maîtrise du vol en jeu et communication claire.</p>
+                                        <strong>2 à 3 pilotes</strong>
+                                    </section>
+                                    <section class="marine-unit">
+                                        <h4>Flottille 34F · Lynx</h4>
+                                        <p>Équipages orientés vers la reconnaissance et l’appui aérien dans les scénarios, en lien avec les unités présentes sur le terrain de jeu.</p>
+                                        <strong>2 à 3 pilotes</strong>
+                                    </section>
+                                </div>
+
+                                <p class="marine-stac"><strong>STAC obligatoire :</strong> le Stage Commando est un passage obligatoire pour rejoindre l’un des commandos Marine (Jaubert, de Montfort ou Ponchardier). Il permet de découvrir le cadre de jeu, les attentes de l’unité et le travail en équipe. Cette exigence ne concerne pas les postes de pilote des flottilles.</p>
+                                <a class="button marine-apply" href="https://docs.google.com/forms/d/e/1FAIpQLSf9neBZXhGXmdHy_EljdBjFPZRB69szTCSXX7cUjNT55JUWXQ/viewform?usp=publish-editor" target="_blank" rel="noopener noreferrer">Candidater au pôle Marine <span aria-hidden="true">↗</span></a>
+                                <strong class="regiment-motto">« HONNEUR, PATRIE, VALEUR, DISCIPLINE »</strong>
+                            </article>
+                        </div>
+                    </section>
                 </div>
             </div>
         </section>
