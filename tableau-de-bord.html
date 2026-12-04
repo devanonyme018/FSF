@@ -2780,6 +2780,8 @@
             { id: 'medical', label: 'Centre médical', icon: 'fa-house-medical' },
             { id: 'medical_visites', label: 'Visites VMA', icon: 'fa-stethoscope' },
             { id: 'medical_bilans', label: 'Bilans RP', icon: 'fa-file-medical' },
+            { id: 'medical_bilans_terrain', label: 'Bilans de terrain', icon: 'fa-kit-medical' },
+            { id: 'medical_transmissions', label: 'Transmissions', icon: 'fa-tower-broadcast' },
             { id: 'medical_dossiers', label: 'Dossiers médicaux', icon: 'fa-folder-open' },
             { id: 'medical_aptitudes', label: 'Aptitudes', icon: 'fa-heart-circle-check' },
             { id: 'medical_inaptitudes', label: 'Inaptitudes', icon: 'fa-user-slash' },
@@ -2790,6 +2792,9 @@
             { id: 'medical_protocoles', label: 'Protocoles RP', icon: 'fa-book-medical' },
             { id: 'medical_statistiques', label: 'Statistiques', icon: 'fa-chart-pie' },
             { id: 'medical_archives', label: 'Archives VMA', icon: 'fa-box-archive' }
+        ];
+        const COS_WORKSPACE_TABS = [
+            { id: 'cos_transmissions', label: 'Transmissions COS', icon: 'fa-tower-broadcast' }
         ];
         const LOGISTICS_WORKSPACE_TABS = [
             { id: 'logistique_overview', label: 'Vue générale', icon: 'fa-gauge-high' },
@@ -2827,7 +2832,7 @@
             { id: 'logistique', label: 'Logistique', icon: 'fa-boxes-stacked', tabs: LOGISTICS_WORKSPACE_TABS.map(tab => tab.id) },
             { id: 'unites', label: 'Unités', icon: 'fa-people-group', tabs: ['unites', 'decorations', 'tirs'] },
             { id: 'fondation', label: 'Fondation', icon: 'fa-landmark', tabs: ['admin', 'logs', 'changelog', 'annonces_fondation'] },
-            { id: 'cos', label: 'COS', icon: 'fa-crosshairs', tabs: ['operations', 'cartography', 'intelligence', 'annonces_cos'] },
+            { id: 'cos', label: 'COS', icon: 'fa-crosshairs', tabs: ['operations', 'cartography', 'intelligence', 'annonces_cos', ...COS_WORKSPACE_TABS.map(tab => tab.id)] },
             { id: 'ema', label: 'État-major (EMA)', icon: 'fa-chess', tabs: ['planning', 'ema_staffing', 'annonces_ema'] },
             { id: 'ena', label: 'ENA', icon: 'fa-graduation-cap', tabs: ['ena_fiches', 'creerdossier', 'fsf', 'programmes', 'annonces_ena'] }
         ];
@@ -2865,7 +2870,7 @@
             role: 'En attente',
             files: [], notes: [], activeNoteId: null,
             effectifs: [], effectifsBase: [], cartesIdentite: {}, medicalRecords: {}, formateurs: [], sessions: [], decorations: [], tirs: [], inaptitudes: [], visitesMedicales: [],
-            medicalBilans: [], emaAssignments: [],
+            medicalBilans: [], medicalDispatch: [], medicalStaffStatus: {}, medicalCases: {}, emaAssignments: [],
             chatMessages: [], chatAnnouncements: [], chatGroups: [], chatGroupMessages: [], activeChatGroupId: null,
             stocks: [], vehicles: [], logisticsRequests: [], logisticsTeamAssignments: [],
             disciplinaryReports: [], materialReports: [],
@@ -2893,6 +2898,12 @@
         let presenceConnected = false;
         let lastPresenceWriteAt = 0;
         let lastPresenceActivityAt = Date.now();
+        let medicalAlarmAudio = null;
+        let medicalAlarmSource = null;
+        let soundingMedicalDispatchId = null;
+        let activeMedicalCaseKey = '';
+        const medicalNotifiedDispatchIds = new Set();
+        const medicalAlertNotifications = new Map();
         const CALL_RTC_CONFIGURATION = {
             iceServers: [{ urls: 'stun:stun.l.google.com:19302' }]
         };
@@ -3127,6 +3138,10 @@
             if (!state.access || state.access.approved !== true) return false;
             if (tabId === 'rapports') return true;
             if (state.access.role === 'Fondateur') return true;
+            if (COS_WORKSPACE_TABS.some(tab => tab.id === tabId)) {
+                return hasTabAccess('operations') && (isAccessAdmin()
+                    || ['Responsable COS', 'Chef d’opération', 'Opérateur COS'].includes(getSpecialtyRole('cos')));
+            }
             const announcementWorkspace = ORGANIZATION_ANNOUNCEMENT_WORKSPACES.find(workspace => workspace.id === tabId);
             if (announcementWorkspace) return announcementWorkspace.accessTabs.some(categoryTab => hasTabAccess(categoryTab));
             if (MEDICAL_WORKSPACE_TABS.some(tab => tab.id === tabId)) tabId = 'medical';
@@ -3488,6 +3503,19 @@
             state.logisticsTeamAssignments = [];
             state.emaAssignments = [];
             state.medicalBilans = [];
+            state.medicalDispatch = [];
+            state.medicalStaffStatus = {};
+            state.medicalCases = {};
+            stopMedicalAlarm();
+            closeMedicalAlertNotifications();
+            medicalNotifiedDispatchIds.clear();
+            activeMedicalCaseKey = '';
+            document.getElementById('medicalCaseForm')?.reset();
+            const medicalCaseDetails = document.getElementById('medicalCaseDetailFields');
+            if (medicalCaseDetails) medicalCaseDetails.disabled = true;
+            updateMedicalCaseGate();
+            renderMedicalDispatchWorkspace();
+            renderCosTransmissionWorkspace();
             state.intelligence = [];
             state.cartographyMap = null;
             state.cartographyAnnotations = [];
@@ -3824,6 +3852,432 @@
                     </article>`).join('') : '<p class="col-span-full text-xs text-center text-slate-500 py-5">Aucun bilan enregistré.</p>';
             }
         }
+
+        function canManageCosDispatch() {
+            return Boolean(state.user && hasTabAccess('operations')
+                && (isAccessAdmin() || ['Responsable COS', 'Chef d’opération', 'Opérateur COS'].includes(getSpecialtyRole('cos'))));
+        }
+
+        function canUseMedicalDispatch() {
+            return Boolean(state.user && hasTabAccess('medical')
+                && ['Responsable médical', 'Médecin', 'Infirmier', 'Auxsan'].includes(getSpecialtyRole('medical')));
+        }
+
+        function medicalDispatchStatusLabel(status) {
+            return ({
+                ALERTE: 'Alerte envoyée',
+                PRISE_EN_CHARGE: 'Prise en charge',
+                EN_ROUTE: 'Équipe en route',
+                SUR_PLACE: 'Sur place',
+                EVACUATION: 'Extraction / évacuation RP',
+                TERMINEE: 'Terminée',
+                ANNULEE: 'Annulée'
+            })[status] || 'Statut inconnu';
+        }
+
+        function medicalDispatchStatusVisual(status) {
+            return ({
+                ALERTE: { border: 'border-red-500/60', badge: 'bg-red-950/60 text-red-200 border-red-500/40' },
+                PRISE_EN_CHARGE: { border: 'border-amber-500/60', badge: 'bg-amber-950/60 text-amber-200 border-amber-500/40' },
+                EN_ROUTE: { border: 'border-blue-500/60', badge: 'bg-blue-950/60 text-blue-200 border-blue-500/40' },
+                SUR_PLACE: { border: 'border-violet-500/60', badge: 'bg-violet-950/60 text-violet-200 border-violet-500/40' },
+                EVACUATION: { border: 'border-orange-500/60', badge: 'bg-orange-950/60 text-orange-200 border-orange-500/40' },
+                TERMINEE: { border: 'border-emerald-500/60', badge: 'bg-emerald-950/60 text-emerald-200 border-emerald-500/40' },
+                ANNULEE: { border: 'border-slate-600', badge: 'bg-slate-800 text-slate-300 border-slate-600' }
+            })[status] || { border: 'border-slate-700', badge: 'bg-slate-800 text-slate-300 border-slate-700' };
+        }
+
+        function medicalStaffAvailabilityLabel(availability) {
+            return ({ AVAILABLE: 'En garde · disponible', BUSY: 'En garde · occupé', OFF_DUTY: 'Hors garde' })[availability] || 'État inconnu';
+        }
+
+        function medicalDispatchIncidentFields(item) {
+            return [
+                ['Repère RP', item.subject],
+                ['Lieu', item.location],
+                ['Heure', item.eventTime],
+                ['Contexte / mécanisme', item.circumstances],
+                ['Dangers', item.hazards],
+                ['Personnes concernées', item.patientCount],
+                ['Accès / rendez-vous', item.accessPoint],
+                ['Demande COS', item.request]
+            ].map(([label, value]) => `<p class="text-[10px] text-slate-300"><strong class="text-slate-400">${label} :</strong> ${escapeHtml(String(value || 'Non renseigné'))}</p>`).join('');
+        }
+
+        function medicalCaseDetailsHtml(record) {
+            if (!record) return '';
+            const labels = {
+                location: 'Lieu / zone RP', eventTime: 'Heure', circumstances: 'Contexte / mécanisme',
+                hazards: 'Dangers', patientCount: 'Personnes concernées', accessPoint: 'Accès / rendez-vous',
+                x: 'X · Hémorragie massive', a: 'A · Voies aériennes / rachis', b: 'B · Respiration',
+                c: 'C · Circulation', d: 'D · Neurologique / conscience', e: 'E · Exposition / environnement',
+                opqrstOnset: 'OPQRST · Début', opqrstProvocation: 'OPQRST · Facteurs', opqrstQuality: 'OPQRST · Description',
+                opqrstRegion: 'OPQRST · Région', opqrstSeverity: 'OPQRST · Intensité', opqrstTime: 'OPQRST · Temporalité',
+                sampleSigns: 'SAMPLE · Signes', sampleAllergies: 'SAMPLE · Allergies', sampleMedication: 'SAMPLE · Traitements',
+                samplePast: 'SAMPLE · Antécédents', sampleLastIntake: 'SAMPLE · Dernière prise', sampleEvents: 'SAMPLE · Événements',
+                fastFace: 'FAST · Face', fastArm: 'FAST · Bras', fastSpeech: 'FAST · Parole', fastTime: 'FAST · Heure',
+                time: 'Heure du relevé', bloodPressure: 'TA', pulse: 'Pouls', respiration: 'Respiration',
+                spo2: 'SpO₂', consciousness: 'Conscience', trend: 'Évolution / observations',
+                destination: 'Destination / extraction', handover: 'Transmission équipe receveuse'
+            };
+            const sections = [
+                ['Bilan circonstanciel', record.circumstances],
+                ['Bilan primaire — XABCDE', record.primary],
+                ['Bilan secondaire — OPQRST / SAMPLE / FAST', record.secondary],
+                ['Surveillance', record.surveillance],
+                ['Actions consignées', record.actions],
+                ['Destination / transmission', record.handover]
+            ];
+            const content = sections.map(([title, values]) => {
+                const entries = Object.entries(values || {}).filter(([, value]) => String(value || '').trim());
+                return entries.length ? `<section><strong class="text-slate-300">${title}</strong><div class="mt-1 space-y-1">${entries.map(([key, value]) => `<p><span class="text-slate-500">${escapeHtml(labels[key] || key)} :</span> ${escapeHtml(value)}</p>`).join('')}</div></section>` : '';
+            }).join('');
+            const history = Object.values(record.surveillanceHistory || {}).sort((a, b) => String(a.recordedAt || '').localeCompare(String(b.recordedAt || '')));
+            const historyHtml = history.length ? `<section><strong class="text-slate-300">Historique des relevés</strong><div class="mt-1 space-y-2">${history.map(entry => `<div><p class="text-slate-500">${escapeHtml(entry.recordedAt || '')}</p>${Object.entries(entry).filter(([key, value]) => key !== 'recordedAt' && String(value || '').trim()).map(([key, value]) => `<p><span class="text-slate-500">${escapeHtml(labels[key] || key)} :</span> ${escapeHtml(value)}</p>`).join('')}</div>`).join('')}</div></section>` : '';
+            return content || historyHtml ? `<details class="text-[10px] text-slate-400 border-t border-slate-700 pt-2"><summary class="cursor-pointer">Dossier médical RP complet</summary><div class="mt-2 space-y-3">${content}${historyHtml}</div></details>` : '';
+        }
+
+        function playMedicalAlarmBeep() {
+            if (!medicalAlarmAudio) return;
+            if (medicalAlarmSource) {
+                medicalAlarmSource.stop();
+                medicalAlarmSource.disconnect();
+            }
+            const sampleRate = medicalAlarmAudio.sampleRate;
+            const cycleSeconds = 1.8;
+            const beepSeconds = 0.32;
+            const buffer = medicalAlarmAudio.createBuffer(1, Math.ceil(sampleRate * cycleSeconds), sampleRate);
+            const samples = buffer.getChannelData(0);
+            const beepSamples = Math.floor(sampleRate * beepSeconds);
+            for (let index = 0; index < beepSamples; index++) {
+                const fade = Math.min(1, index / 120, (beepSamples - index) / 120);
+                samples[index] = Math.sin(2 * Math.PI * 880 * index / sampleRate) * Math.max(0, fade) * 0.35;
+            }
+            const source = medicalAlarmAudio.createBufferSource();
+            const gain = medicalAlarmAudio.createGain();
+            source.buffer = buffer;
+            source.loop = true;
+            gain.gain.value = 0.8;
+            source.connect(gain);
+            gain.connect(medicalAlarmAudio.destination);
+            source.start();
+            medicalAlarmSource = source;
+        }
+
+        function stopMedicalAlarm() {
+            if (medicalAlarmSource) {
+                medicalAlarmSource.stop();
+                medicalAlarmSource.disconnect();
+                medicalAlarmSource = null;
+            }
+            soundingMedicalDispatchId = null;
+        }
+
+        function closeMedicalAlertNotifications() {
+            medicalAlertNotifications.forEach(notification => notification.close());
+            medicalAlertNotifications.clear();
+        }
+
+        function resumeMedicalAlarmAfterInteraction() {
+            if (!medicalAlarmAudio || medicalAlarmAudio.state !== 'suspended' || !soundingMedicalDispatchId) return;
+            medicalAlarmAudio.resume().then(() => {
+                if (soundingMedicalDispatchId && !medicalAlarmSource) playMedicalAlarmBeep();
+            }).catch(error => {
+                console.error('Réactivation de la sonnerie impossible :', error);
+            });
+        }
+
+        function handleMedicalPageVisibility() {
+            if (!document.hidden) closeMedicalAlertNotifications();
+            syncMedicalAlarm();
+        }
+
+        function notifyMedicalDispatch(alert) {
+            if (!document.hidden || !('Notification' in window) || Notification.permission !== 'granted'
+                || localStorage.getItem('fsf_browser_notifications') !== 'true'
+                || medicalNotifiedDispatchIds.has(alert._fbKey)) return;
+            try {
+                const notification = new Notification(`Alerte médicale RP · ${alert.subject || 'Incident'}`, {
+                    body: `${alert.location || 'Lieu non précisé'} · ${alert.request || 'Demande de renfort'}`,
+                    tag: `medical-dispatch-${alert._fbKey}`,
+                    requireInteraction: true,
+                    silent: false
+                });
+                medicalNotifiedDispatchIds.add(alert._fbKey);
+                medicalAlertNotifications.set(alert._fbKey, notification);
+                notification.onclick = () => {
+                    window.focus();
+                    document.querySelector('#mainNav .tab-btn[data-tab="medical_transmissions"]')?.click();
+                    notification.close();
+                };
+                notification.onclose = () => medicalAlertNotifications.delete(alert._fbKey);
+            } catch (error) {
+                console.error('Notification médicale indisponible :', error);
+            }
+        }
+
+        function syncMedicalAlarm() {
+            const userStatus = state.medicalStaffStatus[state.user?.uid];
+            const alert = state.medicalDispatch.find(item => item.status === 'ALERTE'
+                && (!item.assignedUid || item.assignedUid === state.user?.uid));
+            if (!canUseMedicalDispatch() || userStatus?.availability !== 'AVAILABLE' || !alert) {
+                stopMedicalAlarm();
+                closeMedicalAlertNotifications();
+                return;
+            }
+            notifyMedicalDispatch(alert);
+            Array.from(medicalAlertNotifications.keys()).forEach(key => {
+                if (key !== alert._fbKey) {
+                    medicalAlertNotifications.get(key)?.close();
+                    medicalAlertNotifications.delete(key);
+                }
+            });
+            if (soundingMedicalDispatchId !== alert._fbKey) {
+                stopMedicalAlarm();
+                soundingMedicalDispatchId = alert._fbKey;
+            }
+            const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+            if (!medicalAlarmAudio && AudioContextClass) medicalAlarmAudio = new AudioContextClass();
+            if (!medicalAlarmAudio) return;
+            if (medicalAlarmAudio.state === 'suspended') {
+                medicalAlarmAudio.resume().then(() => {
+                    if (soundingMedicalDispatchId === alert._fbKey && !medicalAlarmSource) playMedicalAlarmBeep();
+                }).catch(error => {
+                    const status = document.getElementById('medicalDutyStatus');
+                    if (status) status.textContent = 'Sonnerie bloquée : garde l’onglet ouvert et réactive le son avec un clic.';
+                    console.error('Sonnerie médicale indisponible :', error);
+                });
+            } else if (!medicalAlarmSource) {
+                playMedicalAlarmBeep();
+            }
+        }
+
+        function renderMedicalDispatchWorkspace() {
+            const ownStatus = state.medicalStaffStatus[state.user?.uid];
+            const availability = document.getElementById('medicalDutyAvailability');
+            const location = document.getElementById('medicalDutyLocation');
+            if (availability && document.activeElement !== availability) availability.value = ownStatus?.availability || 'OFF_DUTY';
+            if (location && document.activeElement !== location) location.value = ownStatus?.location || '';
+            const dutyStatus = document.getElementById('medicalDutyStatus');
+            if (dutyStatus) dutyStatus.textContent = ownStatus ? medicalStaffAvailabilityLabel(ownStatus.availability) : 'Aucune garde déclarée.';
+
+            const callSelect = document.getElementById('medicalCaseDispatch');
+            if (callSelect) {
+                const selected = callSelect.value;
+                const availableCalls = state.medicalDispatch.filter(item => item.status !== 'ANNULEE');
+                callSelect.innerHTML = `<option value="">Choisir un appel…</option>${availableCalls.map(item =>
+                    `<option value="${escapeHtml(item._fbKey)}">${escapeHtml(item.subject || 'Incident RP')} · ${escapeHtml(item.location || 'Lieu non précisé')} · ${escapeHtml(medicalDispatchStatusLabel(item.status))}</option>`
+                ).join('')}`;
+                if (availableCalls.some(item => item._fbKey === selected)) callSelect.value = selected;
+                else if (availableCalls.length === 1) {
+                    callSelect.value = availableCalls[0]._fbKey;
+                    populateMedicalCaseCircumstances(availableCalls[0]._fbKey);
+                }
+            }
+
+            const alertHost = document.getElementById('medicalDispatchAlerts');
+            if (alertHost) {
+                const calls = [...state.medicalDispatch].sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')));
+                alertHost.innerHTML = calls.length ? calls.map(item => {
+                    const isAssigned = item.assignedUid === state.user?.uid;
+                    const mayAcknowledge = item.status === 'ALERTE' && (!item.assignedUid || isAssigned)
+                        && ownStatus?.availability === 'AVAILABLE' && canUseMedicalDispatch();
+                    const movement = Object.values(item.movementLog || {}).sort((a, b) => String(a.createdAt || '').localeCompare(String(b.createdAt || '')));
+                    const visual = medicalDispatchStatusVisual(item.status);
+                    return `<article class="bg-input border ${visual.border} rounded-lg p-3 space-y-2" aria-live="${item.status === 'ALERTE' ? 'assertive' : 'off'}">
+                        <div class="flex flex-wrap justify-between gap-2"><strong class="text-xs text-white">${escapeHtml(item.subject || 'Incident RP')} · ${escapeHtml(item.location || 'Lieu non précisé')}</strong><span class="text-[9px] border rounded px-2 py-1 ${visual.badge}">${escapeHtml(medicalDispatchStatusLabel(item.status))}</span></div>
+                        ${medicalDispatchIncidentFields(item)}
+                        ${medicalCaseDetailsHtml(state.medicalCases[item._fbKey])}
+                        <p class="text-[10px] text-slate-400">Demandeur COS : ${escapeHtml(item.createdBy || 'Équipe COS')} · Pris en charge : ${escapeHtml(item.assignedName || 'En attente')}</p>
+                        <div class="flex flex-wrap gap-2">${mayAcknowledge ? `<button type="button" onclick="acknowledgeMedicalDispatch('${escapeHtml(item._fbKey)}')" class="bg-red-700 hover:bg-red-600 rounded-lg px-3 py-2 text-[10px] font-bold"><i class="fa-solid fa-bell-slash mr-1"></i>Désactiver l’alerte et prendre l’appel</button>` : ''}
+                            ${isAssigned && ['PRISE_EN_CHARGE', 'EN_ROUTE', 'SUR_PLACE', 'EVACUATION'].includes(item.status) ? `<button type="button" onclick="advanceMedicalDispatch('${escapeHtml(item._fbKey)}','EN_ROUTE')" class="bg-blue-800 rounded px-2 py-1 text-[9px]">En route</button><button type="button" onclick="advanceMedicalDispatch('${escapeHtml(item._fbKey)}','SUR_PLACE')" class="bg-violet-800 rounded px-2 py-1 text-[9px]">Sur place</button><button type="button" onclick="advanceMedicalDispatch('${escapeHtml(item._fbKey)}','EVACUATION')" class="bg-amber-800 rounded px-2 py-1 text-[9px]">Extraction RP</button><button type="button" onclick="advanceMedicalDispatch('${escapeHtml(item._fbKey)}','TERMINEE')" class="bg-emerald-800 rounded px-2 py-1 text-[9px]">Terminer</button>` : ''}
+                            ${canPerformMedicalPermission('bilans') ? `<button type="button" onclick="deleteMedicalDispatch('${escapeHtml(item._fbKey)}','medical')" class="bg-slate-800 hover:bg-red-900 rounded px-2 py-1 text-[9px] text-red-200"><i class="fa-solid fa-trash mr-1"></i>Supprimer</button>` : ''}
+                        </div>
+                        ${movement.length ? `<details class="text-[10px] text-slate-400"><summary class="cursor-pointer">Journal de transmission (${movement.length})</summary><div class="mt-2 space-y-1">${movement.map(entry => `<p>${escapeHtml(entry.createdAt || '')} · ${escapeHtml(entry.actorName || 'Équipe')} : ${escapeHtml(entry.message || '')}</p>`).join('')}</div></details>` : ''}
+                    </article>`;
+                }).join('') : '<p class="text-xs text-slate-500">Aucune alerte de transmission.</p>';
+            }
+
+            const casesList = document.getElementById('medicalCasesList');
+            if (casesList) {
+                const savedCases = Object.values(state.medicalCases).sort((a, b) => String(b.updatedAt || '').localeCompare(String(a.updatedAt || '')));
+                casesList.innerHTML = savedCases.length ? `<h4 class="text-xs font-bold text-white">Bilans de terrain enregistrés</h4>${savedCases.map(item => {
+                    const dispatch = state.medicalDispatch.find(call => call._fbKey === item.transmissionId);
+                    return `<article class="bg-input border border-slate-700 rounded-lg p-3"><strong class="text-xs text-white">${escapeHtml(dispatch?.subject || 'Incident RP')}</strong><p class="text-[10px] text-slate-400 mt-1">${escapeHtml(dispatch?.location || 'Lieu non précisé')} · Mis à jour ${escapeHtml(item.updatedAt || '')}</p></article>`;
+                }).join('')}` : '<p class="text-xs text-slate-500">Aucun bilan de terrain enregistré.</p>';
+            }
+            syncMedicalAlarm();
+        }
+
+        function populateMedicalCaseCircumstances(dispatchKey) {
+            const form = document.getElementById('medicalCaseForm');
+            const dispatch = state.medicalDispatch.find(item => item._fbKey === dispatchKey);
+            if (!form || !dispatch) return;
+            const changingDispatch = activeMedicalCaseKey !== dispatchKey;
+            if (changingDispatch) {
+                form.querySelectorAll('[data-case-group]').forEach(field => { field.value = ''; });
+                activeMedicalCaseKey = dispatchKey;
+            }
+            form.elements.location.value = dispatch.location || '';
+            form.elements.eventTime.value = String(dispatch.eventTime || '').slice(0, 16);
+            form.elements.circumstances.value = dispatch.circumstances || '';
+            form.elements.hazards.value = dispatch.hazards || '';
+            form.elements.patientCount.value = dispatch.patientCount || '';
+            form.elements.accessPoint.value = dispatch.accessPoint || '';
+            const saved = state.medicalCases[dispatchKey];
+            if (saved && (changingDispatch || !form.contains(document.activeElement))) {
+                ['primary', 'secondary', 'surveillance', 'actions', 'handover'].forEach(group => {
+                    Object.entries(saved[group] || {}).forEach(([name, value]) => {
+                        if (form.elements[name]) form.elements[name].value = value;
+                    });
+                });
+            }
+            updateMedicalCaseGate();
+        }
+
+        function updateMedicalCaseGate() {
+            const form = document.getElementById('medicalCaseForm');
+            const details = document.getElementById('medicalCaseDetailFields');
+            const message = document.getElementById('medicalCaseGateMessage');
+            if (!form || !details || !message) return;
+            const complete = Array.from(form.querySelectorAll('[data-case-circumstance]'))
+                .every(field => field.value.trim() && field.checkValidity());
+            details.disabled = !complete;
+            message.textContent = complete
+                ? 'Bilan circonstanciel renseigné : les autres bilans sont accessibles.'
+                : 'Complète tous les champs du bilan circonstanciel avant d’accéder aux autres bilans.';
+            message.className = `text-[10px] ${complete ? 'text-emerald-300' : 'text-amber-200'}`;
+        }
+
+        async function appendMedicalDispatchMovement(key, status, message) {
+            if (!state.user || !['ALERTE', 'PRISE_EN_CHARGE', 'EN_ROUTE', 'SUR_PLACE', 'EVACUATION', 'TERMINEE', 'ANNULEE'].includes(status)) return;
+            const timestamp = new Date().toISOString();
+            const movementRef = db.ref(`medicalDispatch/${key}/movementLog`).push();
+            const updates = {
+                [`medicalDispatch/${key}/status`]: status,
+                [`medicalDispatch/${key}/updatedAt`]: timestamp,
+                [`medicalDispatch/${key}/updatedByUid`]: state.user.uid,
+                [`medicalDispatch/${key}/movementLog/${movementRef.key}`]: {
+                    message,
+                    status,
+                    actorUid: state.user.uid,
+                    actorName: state.user.displayName || state.user.email || 'Équipe',
+                    createdAt: timestamp
+                }
+            };
+            await db.ref().update(updates);
+        }
+
+        window.acknowledgeMedicalDispatch = async key => {
+            if (!canUseMedicalDispatch() || state.medicalStaffStatus[state.user.uid]?.availability !== 'AVAILABLE') {
+                return alert('Déclare-toi en garde et disponible avant de prendre un appel.');
+            }
+            const ref = db.ref(`medicalDispatch/${key}`);
+            try {
+                const result = await ref.transaction(current => {
+                    if (!current || current.status !== 'ALERTE' || (current.assignedUid && current.assignedUid !== state.user.uid)) return;
+                    current.status = 'PRISE_EN_CHARGE';
+                    current.assignedUid = state.user.uid;
+                    current.assignedName = state.user.displayName || state.user.email || 'Personnel médical';
+                    current.acceptedAt = new Date().toISOString();
+                    current.updatedAt = current.acceptedAt;
+                    current.updatedByUid = state.user.uid;
+                    current.movementLog = current.movementLog || {};
+                    current.movementLog[ref.child('movementLog').push().key] = {
+                        message: 'Alerte désactivée; appel pris en charge.',
+                        status: 'PRISE_EN_CHARGE',
+                        actorUid: state.user.uid,
+                        actorName: current.assignedName,
+                        createdAt: current.acceptedAt
+                    };
+                    return current;
+                });
+                if (!result.committed) return alert('Cet appel a déjà été pris en charge ou clôturé.');
+                stopMedicalAlarm();
+                await db.ref(`medicalStaffStatus/${state.user.uid}`).update({ availability: 'BUSY', updatedAt: new Date().toISOString() });
+            } catch (error) {
+                showMedicalError(error);
+            }
+        };
+
+        window.advanceMedicalDispatch = async (key, status) => {
+            const dispatch = state.medicalDispatch.find(item => item._fbKey === key);
+            if (!dispatch || dispatch.assignedUid !== state.user?.uid || !canUseMedicalDispatch()) return;
+            const messages = { EN_ROUTE: 'Équipe médicale en route.', SUR_PLACE: 'Équipe médicale arrivée sur zone RP.', EVACUATION: 'Extraction / évacuation RP en cours.', TERMINEE: 'Intervention RP terminée.' };
+            try {
+                await appendMedicalDispatchMovement(key, status, messages[status] || 'Mise à jour de la transmission.');
+                if (status === 'TERMINEE') await db.ref(`medicalStaffStatus/${state.user.uid}`).update({ availability: 'AVAILABLE', updatedAt: new Date().toISOString() });
+            } catch (error) {
+                showMedicalError(error);
+            }
+        };
+
+        function renderCosTransmissionWorkspace() {
+            const staffContainer = document.getElementById('cosMedicalStaffStatus');
+            if (staffContainer) {
+                const staff = Object.entries(state.medicalStaffStatus).sort((a, b) => {
+                    const rank = { AVAILABLE: 0, BUSY: 1, OFF_DUTY: 2 };
+                    return (rank[a[1]?.availability] ?? 3) - (rank[b[1]?.availability] ?? 3);
+                });
+                staffContainer.innerHTML = staff.length ? staff.map(([uid, item]) => `<article class="bg-input border border-slate-700 rounded-lg p-3"><div class="flex justify-between gap-2"><strong class="text-xs text-white">${escapeHtml(item.name || 'Personnel médical')}</strong><span class="text-[9px] ${item.availability === 'AVAILABLE' ? 'text-emerald-300' : item.availability === 'BUSY' ? 'text-amber-300' : 'text-slate-400'}">${escapeHtml(medicalStaffAvailabilityLabel(item.availability))}</span></div><p class="text-[10px] text-slate-400 mt-1">${escapeHtml(item.role || 'Équipe médicale')} · ${escapeHtml(item.location || 'Position non renseignée')}</p><p class="text-[9px] text-slate-500 mt-1">Mise à jour : ${escapeHtml(item.updatedAt || 'inconnue')}</p></article>`).join('') : '<p class="text-xs text-slate-500">Aucun membre n’a encore déclaré sa garde dans le module Médical.</p>';
+            }
+            const dispatchContainer = document.getElementById('cosDispatchList');
+            if (!dispatchContainer) return;
+            const calls = [...state.medicalDispatch].sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')));
+            dispatchContainer.innerHTML = calls.length ? calls.map(item => {
+                const movement = Object.values(item.movementLog || {}).sort((a, b) => String(a.createdAt || '').localeCompare(String(b.createdAt || '')));
+                const visual = medicalDispatchStatusVisual(item.status);
+                const mayDelete = canManageCosDispatch() && (isAccessAdmin()
+                    || (item.createdByUid === state.user?.uid
+                        && (!item.assignedUid || ['TERMINEE', 'ANNULEE'].includes(item.status))));
+                const actions = canManageCosDispatch() && !['TERMINEE', 'ANNULEE'].includes(item.status)
+                    ? `<div class="flex flex-wrap gap-2 mt-2"><button type="button" onclick="updateCosDispatchStatus('${escapeHtml(item._fbKey)}','EN_ROUTE')" class="bg-blue-900 rounded px-2 py-1 text-[9px]">En route</button><button type="button" onclick="updateCosDispatchStatus('${escapeHtml(item._fbKey)}','SUR_PLACE')" class="bg-violet-900 rounded px-2 py-1 text-[9px]">Sur place</button><button type="button" onclick="updateCosDispatchStatus('${escapeHtml(item._fbKey)}','EVACUATION')" class="bg-amber-900 rounded px-2 py-1 text-[9px]">Extraction RP</button><button type="button" onclick="updateCosDispatchStatus('${escapeHtml(item._fbKey)}','ANNULEE')" class="bg-slate-700 rounded px-2 py-1 text-[9px]">Annuler l’appel</button>${mayDelete ? `<button type="button" onclick="deleteMedicalDispatch('${escapeHtml(item._fbKey)}','cos')" class="bg-slate-800 hover:bg-red-900 rounded px-2 py-1 text-[9px] text-red-200"><i class="fa-solid fa-trash mr-1"></i>Supprimer</button>` : ''}</div>`
+                    : '';
+                const terminalDeleteAction = mayDelete && (item.status === 'ANNULEE' || item.status === 'TERMINEE')
+                    ? `<button type="button" onclick="deleteMedicalDispatch('${escapeHtml(item._fbKey)}','cos')" class="bg-slate-800 hover:bg-red-900 rounded px-2 py-1 text-[9px] text-red-200"><i class="fa-solid fa-trash mr-1"></i>Supprimer</button>`
+                    : '';
+                return `<article class="bg-input border ${visual.border} rounded-lg p-3 space-y-2">
+                    <div class="flex flex-wrap justify-between gap-2"><strong class="text-xs text-white">${escapeHtml(item.subject || 'Incident RP')} · ${escapeHtml(item.location || 'Lieu non précisé')}</strong><span class="text-[9px] border rounded px-2 py-1 ${visual.badge}">${escapeHtml(medicalDispatchStatusLabel(item.status))}</span></div>
+                    ${medicalDispatchIncidentFields(item)}
+                    <p class="text-[10px] text-slate-400">Créée par ${escapeHtml(item.createdBy || 'COS')} · Équipe assignée : ${escapeHtml(item.assignedName || 'En attente')}</p>
+                    ${actions}
+                    ${terminalDeleteAction}
+                    ${movement.length ? `<details class="text-[10px] text-slate-400"><summary class="cursor-pointer">Journal de chaque mouvement (${movement.length})</summary><div class="mt-2 space-y-1">${movement.map(entry => `<p>${escapeHtml(entry.createdAt || '')} · ${escapeHtml(entry.actorName || 'Équipe')} — ${escapeHtml(entry.message || '')}</p>`).join('')}</div></details>` : ''}
+                </article>`;
+            }).join('') : '<p class="text-xs text-slate-500">Aucune transmission médicale envoyée.</p>';
+        }
+
+        window.updateCosDispatchStatus = async (key, status) => {
+            if (!canManageCosDispatch()) return;
+            const messages = { EN_ROUTE: 'COS : équipe en route.', SUR_PLACE: 'COS : équipe signalée sur zone RP.', EVACUATION: 'COS : extraction RP en cours.', ANNULEE: 'COS : appel annulé.' };
+            try {
+                await appendMedicalDispatchMovement(key, status, messages[status] || 'Mise à jour COS.');
+            } catch (error) {
+                showMedicalError(error);
+            }
+        };
+
+        window.deleteMedicalDispatch = async (key, source) => {
+            const item = state.medicalDispatch.find(dispatch => dispatch._fbKey === key);
+            if (!item || !state.user) return;
+            const medicalDelete = source === 'medical' && canPerformMedicalPermission('bilans');
+            const cosDelete = source === 'cos'
+                && canManageCosDispatch()
+                && (isAccessAdmin() || (item.createdByUid === state.user.uid
+                    && (!item.assignedUid || ['TERMINEE', 'ANNULEE'].includes(item.status))));
+            if (!medicalDelete && !cosDelete) return alert('Tu ne peux pas supprimer cette transmission.');
+            const confirmation = medicalDelete
+                ? `Supprimer définitivement la transmission et son bilan médical RP pour « ${item.subject || 'cet incident'} » ?`
+                : `Supprimer cette transmission COS pour « ${item.subject || 'cet incident'} » ? Le bilan médical RP associé, s’il existe, restera dans les archives médicales.`;
+            if (!confirm(confirmation)) return;
+            const updates = { [`medicalDispatch/${key}`]: null };
+            if (medicalDelete) updates[`medicalCases/${key}`] = null;
+            try {
+                await db.ref().update(updates);
+            } catch (error) {
+                showMedicalError(error);
+            }
+        };
 
         function resetMedicalBilanForm() {
             const form = document.getElementById('medicalBilanForm');
@@ -4594,6 +5048,36 @@
                     state.medicalBilans = toFirebaseList(snap);
                     renderMedicalWorkspace();
                 }, activeSubscriptions, showMedicalError);
+                subscribeValue('medicalCases', snap => {
+                    state.medicalCases = snap.val() || {};
+                    const selectedDispatch = document.getElementById('medicalCaseDispatch')?.value;
+                    if (selectedDispatch && !document.getElementById('medicalCaseForm')?.contains(document.activeElement)) {
+                        populateMedicalCaseCircumstances(selectedDispatch);
+                    }
+                    renderMedicalDispatchWorkspace();
+                }, activeSubscriptions, showMedicalError);
+            }
+            if (hasTabAccess('medical') || canManageCosDispatch()) {
+                subscribeValue('medicalDispatch', snap => {
+                    state.medicalDispatch = toFirebaseList(snap);
+                    renderMedicalDispatchWorkspace();
+                    renderCosTransmissionWorkspace();
+                }, activeSubscriptions, showMedicalError);
+                subscribeValue('medicalStaffStatus', snap => {
+                    state.medicalStaffStatus = snap.val() || {};
+                    if (canUseMedicalDispatch() && !state.medicalStaffStatus[state.user.uid]) {
+                        db.ref(`medicalStaffStatus/${state.user.uid}`).set({
+                            uid: state.user.uid,
+                            name: state.user.displayName || state.user.email || 'Personnel médical',
+                            role: getSpecialtyRole('medical'),
+                            availability: 'OFF_DUTY',
+                            location: 'Hors garde',
+                            updatedAt: new Date().toISOString()
+                        }).catch(showMedicalError);
+                    }
+                    renderMedicalDispatchWorkspace();
+                    renderCosTransmissionWorkspace();
+                }, activeSubscriptions, showMedicalError);
             }
             if (hasTabAccess('docs')) subscribeValue('files', snap => { state.files = snap.val() ? Object.entries(snap.val()).map(([key, value]) => ({ ...value, _fbKey: key })) : []; renderFiles(); updateDashboard(); });
             if (hasTabAccess('notes')) subscribeValue('notes', snap => { state.notes = snap.val() ? Object.entries(snap.val()).map(([key, value]) => ({ ...value, _fbKey: key })) : []; renderNotes(); });
@@ -5147,13 +5631,13 @@
                 existingLogisticsButton.dataset.panel = 'logistique';
                 existingLogisticsButton.dataset.workspaceModule = 'logistique';
             }
-            [...MEDICAL_WORKSPACE_TABS, ...LOGISTICS_WORKSPACE_TABS].forEach(tab => {
+            [...MEDICAL_WORKSPACE_TABS, ...LOGISTICS_WORKSPACE_TABS, ...COS_WORKSPACE_TABS].forEach(tab => {
                 if (nav.querySelector(`.tab-btn[data-tab="${tab.id}"]`)) return;
                 const button = document.createElement('button');
                 button.type = 'button';
                 button.className = 'tab-btn hidden px-3 py-2.5 text-xs font-medium text-slate-400 flex items-center gap-2 whitespace-nowrap';
                 button.dataset.tab = tab.id;
-                button.dataset.panel = MEDICAL_WORKSPACE_TABS.includes(tab) ? 'medical' : 'logistique';
+                button.dataset.panel = MEDICAL_WORKSPACE_TABS.includes(tab) ? 'medical' : LOGISTICS_WORKSPACE_TABS.includes(tab) ? 'logistique' : 'operations';
                 button.dataset.workspaceModule = tab.id;
                 button.title = tab.label;
                 button.innerHTML = `<i class="fa-solid ${tab.icon}"></i> ${escapeHtml(tab.label)}`;
@@ -5226,6 +5710,123 @@
                     <h4 class="text-xs font-bold text-white">Registre des bilans</h4>
                     <div id="medicalBilanList" class="grid grid-cols-1 lg:grid-cols-2 gap-3"><p class="col-span-full text-xs text-center text-slate-500 py-5">Aucun bilan enregistré.</p></div>
                 </div>`;
+            document.getElementById('medicalModuleContent-medical_bilans_terrain').innerHTML = `
+                <div class="space-y-4">
+                    <p class="text-[10px] text-amber-200 bg-amber-950/30 border border-amber-700/30 rounded-lg p-3">Bilans fictifs pour le jeu de rôle uniquement. Ne saisis aucune donnée de santé réelle. Les champs servent à documenter une scène; ils ne donnent ni diagnostic ni consigne de soins.</p>
+                    <form id="medicalCaseForm" class="space-y-4">
+                        <div class="bg-input border border-slate-700 rounded-lg p-3 space-y-3">
+                            <h4 class="text-xs font-bold text-white">Bilan circonstanciel — obligatoire avant le reste</h4>
+                            <label class="block text-[10px] text-slate-400">Transmission COS<select id="medicalCaseDispatch" required class="mt-1 w-full bg-card border rounded-lg px-3 py-2 text-xs"><option value="">Choisir un appel…</option></select></label>
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                <label class="text-[10px] text-slate-400">Lieu / zone RP<input name="location" data-case-circumstance required maxlength="160" class="mt-1 w-full bg-card border rounded-lg px-3 py-2 text-xs"></label>
+                                <label class="text-[10px] text-slate-400">Heure de l’événement<input name="eventTime" data-case-circumstance required type="datetime-local" class="mt-1 w-full bg-card border rounded-lg px-3 py-2 text-xs"></label>
+                                <label class="text-[10px] text-slate-400">Contexte / mécanisme<textarea name="circumstances" data-case-circumstance required maxlength="600" rows="2" class="mt-1 w-full bg-card border rounded-lg px-3 py-2 text-xs"></textarea></label>
+                                <label class="text-[10px] text-slate-400">Dangers repérés<textarea name="hazards" data-case-circumstance required maxlength="300" rows="2" class="mt-1 w-full bg-card border rounded-lg px-3 py-2 text-xs"></textarea></label>
+                                <label class="text-[10px] text-slate-400">Nombre de personnes concernées<input name="patientCount" data-case-circumstance required type="number" min="1" max="99" class="mt-1 w-full bg-card border rounded-lg px-3 py-2 text-xs"></label>
+                                <label class="text-[10px] text-slate-400">Accès / point de rendez-vous<textarea name="accessPoint" data-case-circumstance required maxlength="240" rows="2" class="mt-1 w-full bg-card border rounded-lg px-3 py-2 text-xs"></textarea></label>
+                            </div>
+                            <p id="medicalCaseGateMessage" role="status" aria-live="polite" class="text-[10px] text-amber-200">Complète le bilan circonstanciel avant d’accéder aux autres bilans.</p>
+                        </div>
+                        <fieldset id="medicalCaseDetailFields" disabled class="space-y-4 disabled:opacity-50">
+                            <section class="bg-input border border-slate-700 rounded-lg p-3 space-y-3">
+                                <h4 class="text-xs font-bold text-white">Bilan primaire — XABCDE</h4>
+                                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                    <label class="text-[10px] text-slate-400">X · Hémorragie massive<textarea name="x" data-case-group="primary" maxlength="400" rows="2" class="mt-1 w-full bg-card border rounded-lg px-3 py-2 text-xs"></textarea></label>
+                                    <label class="text-[10px] text-slate-400">A · Voies aériennes / rachis<textarea name="a" data-case-group="primary" maxlength="400" rows="2" class="mt-1 w-full bg-card border rounded-lg px-3 py-2 text-xs"></textarea></label>
+                                    <label class="text-[10px] text-slate-400">B · Respiration<textarea name="b" data-case-group="primary" maxlength="400" rows="2" class="mt-1 w-full bg-card border rounded-lg px-3 py-2 text-xs"></textarea></label>
+                                    <label class="text-[10px] text-slate-400">C · Circulation<textarea name="c" data-case-group="primary" maxlength="400" rows="2" class="mt-1 w-full bg-card border rounded-lg px-3 py-2 text-xs"></textarea></label>
+                                    <label class="text-[10px] text-slate-400">D · Neurologique / conscience<textarea name="d" data-case-group="primary" maxlength="400" rows="2" class="mt-1 w-full bg-card border rounded-lg px-3 py-2 text-xs"></textarea></label>
+                                    <label class="text-[10px] text-slate-400">E · Exposition / environnement<textarea name="e" data-case-group="primary" maxlength="400" rows="2" class="mt-1 w-full bg-card border rounded-lg px-3 py-2 text-xs"></textarea></label>
+                                </div>
+                            </section>
+                            <section class="bg-input border border-slate-700 rounded-lg p-3 space-y-3">
+                                <h4 class="text-xs font-bold text-white">Bilan secondaire — OPQRST / SAMPLE / FAST</h4>
+                                <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3">
+                                    <label class="text-[10px] text-slate-400">OPQRST · O — Début<textarea name="opqrstOnset" data-case-group="secondary" maxlength="200" rows="2" class="mt-1 w-full bg-card border rounded-lg px-3 py-2 text-xs"></textarea></label>
+                                    <label class="text-[10px] text-slate-400">OPQRST · P — Facteurs déclenchants / calmants<textarea name="opqrstProvocation" data-case-group="secondary" maxlength="200" rows="2" class="mt-1 w-full bg-card border rounded-lg px-3 py-2 text-xs"></textarea></label>
+                                    <label class="text-[10px] text-slate-400">OPQRST · Q — Description<textarea name="opqrstQuality" data-case-group="secondary" maxlength="200" rows="2" class="mt-1 w-full bg-card border rounded-lg px-3 py-2 text-xs"></textarea></label>
+                                    <label class="text-[10px] text-slate-400">OPQRST · R — Région / irradiation<textarea name="opqrstRegion" data-case-group="secondary" maxlength="200" rows="2" class="mt-1 w-full bg-card border rounded-lg px-3 py-2 text-xs"></textarea></label>
+                                    <label class="text-[10px] text-slate-400">OPQRST · S — Intensité (saisie libre)<input name="opqrstSeverity" data-case-group="secondary" maxlength="40" class="mt-1 w-full bg-card border rounded-lg px-3 py-2 text-xs"></label>
+                                    <label class="text-[10px] text-slate-400">OPQRST · T — Temporalité / évolution<textarea name="opqrstTime" data-case-group="secondary" maxlength="200" rows="2" class="mt-1 w-full bg-card border rounded-lg px-3 py-2 text-xs"></textarea></label>
+                                    <label class="text-[10px] text-slate-400">SAMPLE · S — Signes / symptômes<textarea name="sampleSigns" data-case-group="secondary" maxlength="200" rows="2" class="mt-1 w-full bg-card border rounded-lg px-3 py-2 text-xs"></textarea></label>
+                                    <label class="text-[10px] text-slate-400">SAMPLE · A — Allergies<textarea name="sampleAllergies" data-case-group="secondary" maxlength="160" rows="2" class="mt-1 w-full bg-card border rounded-lg px-3 py-2 text-xs"></textarea></label>
+                                    <label class="text-[10px] text-slate-400">SAMPLE · M — Médicaments / traitements<textarea name="sampleMedication" data-case-group="secondary" maxlength="200" rows="2" class="mt-1 w-full bg-card border rounded-lg px-3 py-2 text-xs"></textarea></label>
+                                    <label class="text-[10px] text-slate-400">SAMPLE · P — Passé / antécédents<textarea name="samplePast" data-case-group="secondary" maxlength="200" rows="2" class="mt-1 w-full bg-card border rounded-lg px-3 py-2 text-xs"></textarea></label>
+                                    <label class="text-[10px] text-slate-400">SAMPLE · L — Dernière prise orale<input name="sampleLastIntake" data-case-group="secondary" maxlength="160" class="mt-1 w-full bg-card border rounded-lg px-3 py-2 text-xs"></label>
+                                    <label class="text-[10px] text-slate-400">SAMPLE · E — Événements précédant l’incident<textarea name="sampleEvents" data-case-group="secondary" maxlength="200" rows="2" class="mt-1 w-full bg-card border rounded-lg px-3 py-2 text-xs"></textarea></label>
+                                    <label class="text-[10px] text-slate-400">FAST · Face — observation<textarea name="fastFace" data-case-group="secondary" maxlength="120" rows="2" class="mt-1 w-full bg-card border rounded-lg px-3 py-2 text-xs"></textarea></label>
+                                    <label class="text-[10px] text-slate-400">FAST · Arm — observation<textarea name="fastArm" data-case-group="secondary" maxlength="120" rows="2" class="mt-1 w-full bg-card border rounded-lg px-3 py-2 text-xs"></textarea></label>
+                                    <label class="text-[10px] text-slate-400">FAST · Speech / parole — observation<textarea name="fastSpeech" data-case-group="secondary" maxlength="120" rows="2" class="mt-1 w-full bg-card border rounded-lg px-3 py-2 text-xs"></textarea></label>
+                                    <label class="text-[10px] text-slate-400">FAST · Time / heure du constat<input name="fastTime" data-case-group="secondary" type="datetime-local" class="mt-1 w-full bg-card border rounded-lg px-3 py-2 text-xs"></label>
+                                    <label class="text-[10px] text-slate-400">Examen complémentaire / remarques<textarea name="secondaryNotes" data-case-group="secondary" maxlength="500" rows="2" class="mt-1 w-full bg-card border rounded-lg px-3 py-2 text-xs"></textarea></label>
+                                </div>
+                            </section>
+                            <section class="bg-input border border-slate-700 rounded-lg p-3 space-y-3">
+                                <h4 class="text-xs font-bold text-white">Bilan de surveillance / évolution</h4>
+                                <div class="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                                    <label class="text-[10px] text-slate-400">Heure du relevé<input name="time" data-case-group="surveillance" type="datetime-local" class="mt-1 w-full bg-card border rounded-lg px-3 py-2 text-xs"></label>
+                                    <label class="text-[10px] text-slate-400">TA (saisie libre)<input name="bloodPressure" data-case-group="surveillance" maxlength="30" class="mt-1 w-full bg-card border rounded-lg px-3 py-2 text-xs"></label>
+                                    <label class="text-[10px] text-slate-400">Pouls<input name="pulse" data-case-group="surveillance" maxlength="30" class="mt-1 w-full bg-card border rounded-lg px-3 py-2 text-xs"></label>
+                                    <label class="text-[10px] text-slate-400">Respiration<input name="respiration" data-case-group="surveillance" maxlength="30" class="mt-1 w-full bg-card border rounded-lg px-3 py-2 text-xs"></label>
+                                    <label class="text-[10px] text-slate-400">SpO₂<input name="spo2" data-case-group="surveillance" maxlength="30" class="mt-1 w-full bg-card border rounded-lg px-3 py-2 text-xs"></label>
+                                    <label class="text-[10px] text-slate-400">Conscience (AVPU / autre)<input name="consciousness" data-case-group="surveillance" maxlength="40" class="mt-1 w-full bg-card border rounded-lg px-3 py-2 text-xs"></label>
+                                </div>
+                                <label class="block text-[10px] text-slate-400">Évolution / heure / observations<textarea name="trend" data-case-group="surveillance" maxlength="600" rows="3" class="mt-1 w-full bg-card border rounded-lg px-3 py-2 text-xs"></textarea></label>
+                                <label class="block text-[10px] text-slate-400">Actions consignées / heure<textarea name="actions" data-case-group="actions" maxlength="600" rows="3" class="mt-1 w-full bg-card border rounded-lg px-3 py-2 text-xs"></textarea></label>
+                                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                    <label class="text-[10px] text-slate-400">Destination / extraction<textarea name="destination" data-case-group="handover" maxlength="240" rows="2" class="mt-1 w-full bg-card border rounded-lg px-3 py-2 text-xs"></textarea></label>
+                                    <label class="text-[10px] text-slate-400">Transmission à l’équipe receveuse<textarea name="handover" data-case-group="handover" maxlength="400" rows="2" class="mt-1 w-full bg-card border rounded-lg px-3 py-2 text-xs"></textarea></label>
+                                </div>
+                            </section>
+                            <button class="bg-rose-700 hover:bg-rose-600 rounded-lg px-4 py-2.5 text-xs font-bold"><i class="fa-solid fa-floppy-disk mr-1"></i>Enregistrer le bilan de terrain</button>
+                        </fieldset>
+                    </form>
+                    <div id="medicalCasesList" class="space-y-2"></div>
+                </div>`;
+            document.getElementById('medicalModuleContent-medical_transmissions').innerHTML = `
+                <div class="space-y-4">
+                    <p class="text-[10px] text-amber-200 bg-amber-950/30 border border-amber-700/30 rounded-lg p-3">Transmission RP uniquement : ne remplace pas un service d’urgence réel. Les informations cliniques détaillées restent réservées à l’équipe médicale.</p>
+                    <form id="medicalDutyForm" class="bg-input border border-slate-700 rounded-lg p-3 flex flex-wrap items-center gap-3">
+                        <label class="text-[10px] text-slate-300">Ma disponibilité<select id="medicalDutyAvailability" class="ml-2 bg-card border rounded-lg px-3 py-2 text-xs"><option value="OFF_DUTY">Hors garde</option><option value="AVAILABLE">En garde · disponible</option><option value="BUSY">En garde · occupé</option></select></label>
+                        <label class="text-[10px] text-slate-300 flex-1 min-w-48">Secteur / statut RP<input id="medicalDutyLocation" maxlength="120" class="mt-1 w-full bg-card border rounded-lg px-3 py-2 text-xs" placeholder="Ex. secteur / déplacement RP"></label>
+                        <button class="bg-blue-700 hover:bg-blue-600 rounded-lg px-4 py-2 text-xs font-bold">Mettre à jour ma garde</button>
+                        <span id="medicalDutyStatus" class="text-[10px] text-slate-400"></span>
+                        <p class="w-full text-[10px] text-slate-500">Pour les alertes hors onglet, autorise les notifications du navigateur et garde cette page ouverte en arrière-plan. Fermer l’onglet ou le navigateur arrête la sonnerie.</p>
+                    </form>
+                    <div id="medicalDispatchAlerts" class="space-y-3"></div>
+                </div>`;
+            const cosHost = document.getElementById('tab-operations');
+            Array.from(cosHost.children).forEach(child => { child.dataset.cosLegacyPanel = 'true'; });
+            cosHost.insertAdjacentHTML('beforeend', `<div id="cosWorkspaceViews" class="space-y-4">${COS_WORKSPACE_TABS.map(tab => `
+                <section id="cosModule-${tab.id}" data-cos-workspace-view="${tab.id}" class="hidden space-y-4">
+                    <header class="bg-card border border-slate-700/70 rounded-xl p-4">
+                        <h3 class="text-sm font-bold text-white"><i class="fa-solid ${tab.icon} text-rose-300 mr-2"></i>${escapeHtml(tab.label)}</h3>
+                        <div id="cosModuleContent-${tab.id}" class="mt-3"></div>
+                    </header>
+                </section>`).join('')}</div>`);
+            document.getElementById('cosModuleContent-cos_transmissions').innerHTML = `
+                <div class="space-y-4">
+                    <p class="text-[10px] text-amber-200 bg-amber-950/30 border border-amber-700/30 rounded-lg p-3">Outil de jeu de rôle uniquement. N’utilise pas ces transmissions pour déclencher ou coordonner une intervention réelle.</p>
+                    <form id="cosDispatchForm" class="bg-input border border-slate-700 rounded-lg p-3 space-y-3">
+                        <h4 class="text-xs font-bold text-white">Demander une extraction / un renfort médical</h4>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <label class="text-[10px] text-slate-400">Nom / repère RP<input name="subject" required maxlength="100" class="mt-1 w-full bg-card border rounded-lg px-3 py-2 text-xs"></label>
+                            <label class="text-[10px] text-slate-400">Lieu / zone RP<input name="location" required maxlength="160" class="mt-1 w-full bg-card border rounded-lg px-3 py-2 text-xs"></label>
+                            <label class="text-[10px] text-slate-400">Heure de l’événement<input name="eventTime" required type="datetime-local" class="mt-1 w-full bg-card border rounded-lg px-3 py-2 text-xs"></label>
+                            <label class="text-[10px] text-slate-400">Nombre de personnes concernées<input name="patientCount" required type="number" min="1" max="99" class="mt-1 w-full bg-card border rounded-lg px-3 py-2 text-xs"></label>
+                            <label class="text-[10px] text-slate-400">Contexte / mécanisme<textarea name="circumstances" required maxlength="600" rows="2" class="mt-1 w-full bg-card border rounded-lg px-3 py-2 text-xs"></textarea></label>
+                            <label class="text-[10px] text-slate-400">Dangers repérés<textarea name="hazards" required maxlength="300" rows="2" class="mt-1 w-full bg-card border rounded-lg px-3 py-2 text-xs" placeholder="Indiquer les dangers connus ou « aucun signalé »"></textarea></label>
+                            <label class="text-[10px] text-slate-400">Accès / point de rendez-vous<textarea name="accessPoint" required maxlength="240" rows="2" class="mt-1 w-full bg-card border rounded-lg px-3 py-2 text-xs"></textarea></label>
+                            <label class="text-[10px] text-slate-400">Demande / extraction souhaitée<textarea name="request" required maxlength="400" rows="2" class="mt-1 w-full bg-card border rounded-lg px-3 py-2 text-xs" placeholder="Type de renfort ou d’extraction demandé"></textarea></label>
+                        </div>
+                        <button class="bg-red-700 hover:bg-red-600 rounded-lg px-4 py-2 text-xs font-bold"><i class="fa-solid fa-bell mr-1"></i>Envoyer l’alerte médicale</button>
+                    </form>
+                    <div>
+                        <h4 class="text-xs font-bold text-white mb-2">Disponibilité et mouvements de l’équipe médicale</h4>
+                        <div id="cosMedicalStaffStatus" class="grid grid-cols-1 md:grid-cols-2 gap-2"></div>
+                    </div>
+                    <div id="cosDispatchList" class="space-y-3"></div>
+                </div>`;
             document.getElementById('medicalModule-medical_visites').appendChild(document.getElementById('tab-tirs-medical'));
             document.getElementById('medicalModule-medical_inaptitudes').appendChild(document.getElementById('tirInaptitudesPanel'));
 
@@ -5253,6 +5854,12 @@
         }
 
         function activateSpecialtyWorkspaceModule(moduleId) {
+            const cosTab = COS_WORKSPACE_TABS.find(tab => tab.id === moduleId);
+            if (cosTab) {
+                document.querySelectorAll('[data-cos-workspace-view]').forEach(view => view.classList.toggle('hidden', view.dataset.cosWorkspaceView !== moduleId));
+                renderCosTransmissionWorkspace();
+                return;
+            }
             const announcementWorkspace = ORGANIZATION_ANNOUNCEMENT_WORKSPACES.find(workspace => workspace.id === moduleId);
             if (announcementWorkspace) {
                 document.querySelectorAll('[data-organization-announcements]').forEach(view => {
@@ -5283,10 +5890,17 @@
                 const now = new Date(); now.setMinutes(now.getMinutes() - now.getTimezoneOffset());
                 dtInput.value = now.toISOString().slice(0,16);
             }
+            const dispatchTime = document.querySelector('#cosDispatchForm [name="eventTime"]');
+            if (dispatchTime) {
+                const now = new Date(); now.setMinutes(now.getMinutes() - now.getTimezoneOffset());
+                dispatchTime.value = now.toISOString().slice(0, 16);
+            }
             const todayStr = new Date().toISOString().slice(0, 10);
             if(document.getElementById('medDateVMA')) document.getElementById('medDateVMA').value = todayStr;
             if(document.getElementById('medicalBilanDate')) document.getElementById('medicalBilanDate').value = todayStr;
             setupListeners();
+            document.addEventListener('visibilitychange', handleMedicalPageVisibility);
+            document.addEventListener('pointerdown', resumeMedicalAlarmAfterInteraction, true);
             setupFicheSearch();
             setupNavigationEnhancements();
             db.ref('.info/connected').on('value', snap => {
@@ -6140,6 +6754,11 @@
                 btn.addEventListener('click', () => {
                     if (!canOpenTab(btn.dataset.tab)) return;
                     if (btn.dataset.tab !== 'chat') closeChatGroupConversation();
+                    if (btn.dataset.tab === 'operations' || btn.dataset.workspaceModule === 'cos_transmissions') {
+                        const cosModuleActive = btn.dataset.workspaceModule === 'cos_transmissions';
+                        document.querySelectorAll('[data-cos-legacy-panel]').forEach(panel => panel.classList.toggle('hidden', cosModuleActive));
+                        document.querySelectorAll('[data-cos-workspace-view]').forEach(view => view.classList.add('hidden'));
+                    }
                     const category = WORKSPACE_CATEGORIES.find(item => item.tabs.includes(btn.dataset.tab));
                     if (category) activeWorkspaceCategory = category.id;
                     const panelId = btn.dataset.panel || btn.dataset.tab;
@@ -6816,6 +7435,170 @@
                 }
             });
             document.getElementById('medicalBilanCancel')?.addEventListener('click', resetMedicalBilanForm);
+            document.getElementById('medicalDutyForm')?.addEventListener('submit', async event => {
+                event.preventDefault();
+                if (!canUseMedicalDispatch()) return alert('Une affectation médicale autorisée est requise pour déclarer une garde.');
+                const availability = document.getElementById('medicalDutyAvailability').value;
+                const location = document.getElementById('medicalDutyLocation').value.trim();
+                if (!['OFF_DUTY', 'AVAILABLE', 'BUSY'].includes(availability)) return alert('Choisis un état de disponibilité valide.');
+                try {
+                    let notificationPermission = 'unsupported';
+                    let notificationPermissionRequest = null;
+                    if (availability === 'AVAILABLE' && 'Notification' in window) {
+                        notificationPermission = Notification.permission;
+                        if (notificationPermission === 'default') {
+                            try {
+                                notificationPermissionRequest = Notification.requestPermission();
+                            } catch (error) {
+                                console.error('Demande de notification refusée :', error);
+                                notificationPermission = 'denied';
+                            }
+                        }
+                    }
+                    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+                    if (availability === 'AVAILABLE' && !AudioContextClass) {
+                        return alert('Ce navigateur ne permet pas la sonnerie requise pour un état « disponible ».');
+                    }
+                    if (availability !== 'OFF_DUTY' && !medicalAlarmAudio && AudioContextClass) {
+                        medicalAlarmAudio = new AudioContextClass();
+                    }
+                    if (availability !== 'OFF_DUTY' && medicalAlarmAudio?.state === 'suspended') {
+                        try {
+                            await medicalAlarmAudio.resume();
+                        } catch (error) {
+                            document.getElementById('medicalDutyStatus').textContent = 'Le navigateur bloque la sonnerie; autorise le son avant de prendre une garde disponible.';
+                            console.error('Activation de la sonnerie refusée :', error);
+                            return;
+                        }
+                    }
+                    if (notificationPermissionRequest) {
+                        try {
+                            notificationPermission = await notificationPermissionRequest;
+                        } catch (error) {
+                            notificationPermission = 'denied';
+                            console.error('Demande de notification refusée :', error);
+                        }
+                    }
+                    if (availability === 'AVAILABLE' && notificationPermission === 'granted') {
+                        localStorage.setItem('fsf_browser_notifications', 'true');
+                        const browserToggle = document.getElementById('browserNotificationsToggle');
+                        if (browserToggle) browserToggle.checked = true;
+                    }
+                    const ref = db.ref(`medicalStaffStatus/${state.user.uid}`);
+                    if (availability === 'OFF_DUTY') await ref.onDisconnect().cancel();
+                    else await ref.onDisconnect().update({ availability: 'OFF_DUTY', location: 'Hors ligne' });
+                    await ref.update({
+                        uid: state.user.uid,
+                        name: state.user.displayName || state.user.email || 'Personnel médical',
+                        role: getSpecialtyRole('medical') || 'Équipe médicale',
+                        availability,
+                        location: availability === 'OFF_DUTY' ? 'Hors garde' : location,
+                        updatedAt: new Date().toISOString()
+                    });
+                    const activeDispatch = state.medicalDispatch.find(item => item.assignedUid === state.user.uid
+                        && !['TERMINEE', 'ANNULEE'].includes(item.status));
+                    if (activeDispatch) {
+                        await appendMedicalDispatchMovement(
+                            activeDispatch._fbKey,
+                            activeDispatch.status,
+                            `${medicalStaffAvailabilityLabel(availability)} · ${availability === 'OFF_DUTY' ? 'Hors garde' : location || 'Secteur non renseigné'}`
+                        );
+                    }
+                    document.getElementById('medicalDutyStatus').textContent = availability === 'AVAILABLE' && notificationPermission !== 'granted'
+                        ? 'Garde synchronisée; notifications hors onglet refusées, la sonnerie nécessite la page ouverte.'
+                        : 'Disponibilité synchronisée.';
+                } catch (error) {
+                    showMedicalError(error);
+                }
+            });
+            document.getElementById('cosDispatchForm')?.addEventListener('submit', async event => {
+                event.preventDefault();
+                if (!canManageCosDispatch()) return alert('Une affectation COS autorisée est requise pour envoyer une demande.');
+                const form = event.currentTarget;
+                const values = Object.fromEntries(new FormData(form).entries());
+                const timestamp = new Date().toISOString();
+                const record = {
+                    subject: String(values.subject || '').trim(),
+                    location: String(values.location || '').trim(),
+                    eventTime: String(values.eventTime || ''),
+                    patientCount: Number(values.patientCount),
+                    circumstances: String(values.circumstances || '').trim(),
+                    hazards: String(values.hazards || '').trim(),
+                    accessPoint: String(values.accessPoint || '').trim(),
+                    request: String(values.request || '').trim(),
+                    status: 'ALERTE',
+                    createdAt: timestamp,
+                    updatedAt: timestamp,
+                    createdByUid: state.user.uid,
+                    createdBy: state.user.displayName || state.user.email || 'COS'
+                };
+                if (!record.subject || !record.location || !record.eventTime || !record.patientCount || !record.circumstances || !record.hazards || !record.accessPoint || !record.request) {
+                    return alert('Complète les informations circonstancielles et la demande avant l’envoi.');
+                }
+                try {
+                    const dispatchRef = db.ref('medicalDispatch').push();
+                    const movementRef = dispatchRef.child('movementLog').push();
+                    record.movementLog = { [movementRef.key]: {
+                        message: 'Demande d’extraction transmise au personnel médical.',
+                        status: 'ALERTE',
+                        actorUid: state.user.uid,
+                        actorName: record.createdBy,
+                        createdAt: timestamp
+                    } };
+                    await dispatchRef.set(record);
+                    form.reset();
+                    addLog('TRANSMISSION_MEDICALE_COS', `${record.subject} · ${record.location}`);
+                } catch (error) {
+                    showMedicalError(error);
+                }
+            });
+            const medicalCaseForm = document.getElementById('medicalCaseForm');
+            medicalCaseForm?.querySelectorAll('[data-case-circumstance]').forEach(field => {
+                field.addEventListener('input', updateMedicalCaseGate);
+                field.addEventListener('change', updateMedicalCaseGate);
+            });
+            document.getElementById('medicalCaseDispatch')?.addEventListener('change', event => populateMedicalCaseCircumstances(event.target.value));
+            medicalCaseForm?.addEventListener('submit', async event => {
+                event.preventDefault();
+                if (!canPerformMedicalPermission('bilans') || !state.user) return alert('Une affectation médicale autorisée est requise pour enregistrer un bilan.');
+                updateMedicalCaseGate();
+                const selectedKey = document.getElementById('medicalCaseDispatch').value;
+                const dispatch = state.medicalDispatch.find(item => item._fbKey === selectedKey);
+                if (!dispatch || !document.getElementById('medicalCaseDetailFields').disabled) {
+                    return alert('Sélectionne un appel et complète d’abord le bilan circonstanciel.');
+                }
+                const form = event.currentTarget;
+                const circumstances = Object.fromEntries(Array.from(form.querySelectorAll('[data-case-circumstance]'))
+                    .map(field => [field.name, field.value.trim()]));
+                const collectGroup = name => Object.fromEntries(Array.from(form.querySelectorAll(`[data-case-group="${name}"]`))
+                    .map(field => [field.name, field.value.trim()]).filter(([, value]) => value));
+                const timestamp = new Date().toISOString();
+                const record = {
+                    transmissionId: selectedKey,
+                    circumstances,
+                    primary: collectGroup('primary'),
+                    secondary: collectGroup('secondary'),
+                    surveillance: collectGroup('surveillance'),
+                    actions: collectGroup('actions'),
+                    handover: collectGroup('handover'),
+                    updatedAt: timestamp,
+                    updatedByUid: state.user.uid,
+                    updatedBy: state.user.displayName || state.user.email || 'Équipe médicale'
+                };
+                try {
+                    const updates = {};
+                    Object.entries(record).forEach(([field, value]) => { updates[`medicalCases/${selectedKey}/${field}`] = value; });
+                    if (Object.keys(record.surveillance).length) {
+                        const historyRef = db.ref(`medicalCases/${selectedKey}/surveillanceHistory`).push();
+                        updates[`medicalCases/${selectedKey}/surveillanceHistory/${historyRef.key}`] = { ...record.surveillance, recordedAt: timestamp };
+                    }
+                    await db.ref().update(updates);
+                    addLog('BILAN_TERRAIN_RP', `${dispatch.subject || 'Incident RP'} · ${dispatch.location || ''}`);
+                    document.getElementById('medicalCaseGateMessage').textContent = 'Bilan de terrain enregistré.';
+                } catch (error) {
+                    showMedicalError(error);
+                }
+            });
 
             document.getElementById('emaAssignmentForm')?.addEventListener('submit', async event => {
                 event.preventDefault();
